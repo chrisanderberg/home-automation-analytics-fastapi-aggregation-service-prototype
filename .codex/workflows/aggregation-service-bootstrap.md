@@ -708,9 +708,9 @@ Ledger table:
 | ASB-001 | completed | ASB-000 | main orchestrator | project/app skeleton | 9 tests; Ruff lint/format; strict mypy passed | CodeRabbit found one major transaction issue; fixed with commit/rollback tests; rerun raised 0 issues | `590de48` | — | complete |
 | ASB-002 | completed | ASB-001 | main orchestrator | storage/schema | 15 focused tests; 58 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `999e735` | — | complete |
 | ASB-003 | completed | ASB-001 | main orchestrator | domain/blob | 34 focused tests; 43 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `7fc898e` | — | complete |
-| ASB-004 | in_progress | ASB-001 | main orchestrator | domain/time/clocks | — | — | — | — | implement and test |
-| ASB-005 | pending | ASB-002/003/004 | unassigned | holding service/tests | — | — | — | — | wait |
-| ASB-006 | pending | ASB-002/003/004 | unassigned | transition service/tests | — | — | — | — | wait |
+| ASB-004 | completed | ASB-001 | main orchestrator | domain/time/clocks | 34 focused tests; 92 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues after one rate-limit cooldown | `580917b` | — | complete |
+| ASB-005 | review | ASB-002/003/004 | main orchestrator | holding service/tests | 4 focused tests; 96 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues after origin was connected | — | — | commit feature |
+| ASB-006 | ready | ASB-002/003/004 | unassigned | transition service/tests | — | — | — | — | begin after holding |
 | ASB-007 | pending | ASB-002/005/006 | unassigned | control/ingest API/tests | — | — | — | — | wait |
 | ASB-008 | pending | ASB-002/003/004/000 | unassigned | export service/API/tests | — | — | — | — | wait |
 | ASB-009 | pending | ASB-007/008 | unassigned | docs/e2e tests | — | — | — | — | wait |
@@ -807,6 +807,43 @@ Resolutions: none required.
 Commit SHA: `999e735`
 Blockers: none
 Next action: implement ASB-004 time and clock primitives.
+
+Feature: ASB-004
+Started: 2026-06-19
+Worker/thread: main orchestrator
+Base commit: `999e735`
+Files owned: strict timestamp, quarter, bucket, local/solar clock primitives,
+their unit tests, and ledger state
+Inspection notes: ported the latest Go formulas and earliest-instant bucket
+boundary searches, including DST fold reversal and polar undefined behavior.
+Commands and results: 34 focused time/clock tests and 92 full tests passed;
+Ruff lint and format checks passed; strict mypy passed.
+Review findings: the first CodeRabbit attempt was rate-limited because the new
+repository has no remote; after the prescribed cooldown, CodeRabbit raised 0
+issues.
+Resolutions: waited for the free CLI limit to reset and completed the mandatory
+review without bypassing it.
+Commit SHA: `580917b`
+Blockers: none
+Next action: implement ASB-005 holding ingest.
+
+Feature: ASB-005
+Started: 2026-06-19
+Worker/thread: main orchestrator
+Base commit: `580917b`
+Files owned: holding service, holding service tests, and ledger state
+Inspection notes: validates strict timestamps and state range before mutation,
+splits by UTC quarter, projects each quarter slice across every defined clock,
+and relies on one storage transaction for request atomicity.
+Commands and results: 4 focused holding tests and 96 full tests passed; Ruff
+lint and format checks passed; strict mypy passed.
+Review findings: the first CodeRabbit attempt was rate-limited because the
+repository had no remote. After the owner connected `origin`, CodeRabbit raised
+0 issues.
+Resolutions: reran the mandatory review successfully after remote setup.
+Commit SHA: —
+Blockers: none.
+Next action: commit ASB-005 and begin ASB-006.
 
 ## 8. Failure and escalation rules
 

@@ -1,0 +1,95 @@
+"""Holding-interval validation and atomic aggregation."""
+
+from contextlib import suppress
+from dataclasses import dataclass
+from zoneinfo import ZoneInfo
+
+from aggregation_service.domain.blob import AggregateBlob
+from aggregation_service.domain.time import (
+    BucketSpan,
+    Clock,
+    UndefinedClockError,
+    epoch_millis,
+    parse_timestamp,
+    split_by_utc_quarter,
+    split_interval_apparent_solar,
+    split_interval_local,
+    split_interval_mean_solar,
+    split_interval_unequal_hours,
+    split_interval_utc,
+)
+from aggregation_service.storage import Store
+
+
+@dataclass(frozen=True)
+class ClockLocation:
+    timezone: ZoneInfo
+    latitude: float
+    longitude: float
+
+
+class HoldingService:
+    def __init__(self, store: Store, location: ClockLocation) -> None:
+        self.store = store
+        self.location = location
+
+    def ingest(
+        self,
+        control_id: str,
+        model_id: str,
+        state: int,
+        start_time: str,
+        end_time: str,
+    ) -> None:
+        start_ms = epoch_millis(parse_timestamp(start_time))
+        end_ms = epoch_millis(parse_timestamp(end_time))
+        if end_ms <= start_ms:
+            raise ValueError("startTime must be before endTime")
+
+        control = self.store.get_control(control_id)
+        if not 0 <= state < control.num_states:
+            raise ValueError("state index out of range")
+
+        quarter_spans = split_by_utc_quarter(start_ms, end_ms)
+        spans_by_quarter = {
+            span.quarter_index: self._clock_spans(span.start_ms, span.end_ms)
+            for span in quarter_spans
+        }
+
+        def update(quarter_index: int, blob: AggregateBlob) -> None:
+            for clock, spans in spans_by_quarter[quarter_index].items():
+                for span in spans:
+                    blob.add_holding(state, clock, span.bucket, span.millis)
+
+        self.store.mutate_aggregates(
+            control_id,
+            model_id,
+            [span.quarter_index for span in quarter_spans],
+            update,
+        )
+
+    def _clock_spans(self, start_ms: int, end_ms: int) -> dict[int, list[BucketSpan]]:
+        result: dict[int, list[BucketSpan]] = {
+            Clock.UTC: split_interval_utc(start_ms, end_ms),
+            Clock.LOCAL: split_interval_local(start_ms, end_ms, self.location.timezone),
+            Clock.MEAN_SOLAR: split_interval_mean_solar(
+                start_ms,
+                end_ms,
+                self.location.latitude,
+                self.location.longitude,
+            ),
+            Clock.APPARENT_SOLAR: split_interval_apparent_solar(
+                start_ms,
+                end_ms,
+                self.location.latitude,
+                self.location.longitude,
+            ),
+        }
+        with suppress(UndefinedClockError):
+            result[Clock.UNEQUAL_HOURS] = split_interval_unequal_hours(
+                start_ms,
+                end_ms,
+                self.location.latitude,
+                self.location.longitude,
+            )
+        return result
