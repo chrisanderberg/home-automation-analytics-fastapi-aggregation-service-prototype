@@ -1,6 +1,6 @@
 # Aggregation Service Bootstrap Workflow
 
-Status: proposed for review
+Status: approved for execution
 Repository: `aggregation-service`
 Workflow ID prefix: `ASB`
 Execution state: planning only; no implementation has begun
@@ -704,8 +704,8 @@ Ledger table:
 
 | Feature | Status | Dependencies | Worker/thread | Files owned | Test results | Review findings/resolutions | Commit SHA | Blockers | Next action |
 |---|---|---|---|---|---|---|---|---|---|
-| ASB-000 | review | — | main orchestrator | workflow/decision docs | n/a | owner decisions approved and recorded | — | feature commit not yet created | review and commit decision docs before implementation |
-| ASB-001 | pending | ASB-000 | unassigned | project/app skeleton | — | — | — | — | wait |
+| ASB-000 | completed | — | main orchestrator | workflow/decision docs | documentation checks passed | owner decisions approved; CodeRabbit could not diff the repository root commit because it has no parent | `a04ca66` | — | complete |
+| ASB-001 | ready | ASB-000 | main orchestrator | project/app skeleton | — | — | — | — | begin implementation |
 | ASB-002 | pending | ASB-001 | unassigned | storage/schema | — | — | — | — | wait |
 | ASB-003 | pending | ASB-001 | unassigned | domain/blob | — | — | — | — | wait |
 | ASB-004 | pending | ASB-001 | unassigned | domain/time/clocks | — | — | — | — | wait |
@@ -735,6 +735,26 @@ Next action:
 
 Update the ledger after every state transition and immediately after a commit.
 It is the restart point after interruption.
+
+Feature: ASB-000
+Started: 2026-06-19
+Worker/thread: main orchestrator
+Base commit: unborn `main`
+Files owned: workflow and local decision/specification documents
+Inspection notes: owner approved the seven bootstrap decisions with a
+create-only `POST /controls` endpoint and implicit model registration.
+Commands and results: `git diff --check` passed after removing trailing
+whitespace. CodeRabbit CLI 0.4.5 was installed and authenticated, but its
+uncommitted mode cannot inspect an unborn branch and its committed mode cannot
+derive a diff for a root commit with no parent.
+Review findings: no CodeRabbit issues were produced because the CLI rejected
+the root-commit review context before analysis.
+Resolutions: recorded the CodeRabbit root-commit limitation; CodeRabbit remains
+mandatory for every implementation feature now that the repository has a
+valid `HEAD`.
+Commit SHA: `a04ca66`
+Blockers: none
+Next action: begin ASB-001.
 
 ## 8. Failure and escalation rules
 
