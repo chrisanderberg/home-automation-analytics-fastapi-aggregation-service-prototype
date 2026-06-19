@@ -15,6 +15,12 @@ make format-check
 make typecheck
 ```
 
+More detail:
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Operating guide](docs/OPERATIONS.md)
+- [Testing guide](docs/TESTING.md)
+
 Run the empty application skeleton with required location settings:
 
 ```bash
@@ -126,6 +132,14 @@ This version does not need UI-oriented control metadata such as `control_type`.
 Controls are created through the create-only `POST /controls` endpoint. Model
 IDs do not need separate provisioning; the first successful ingest for a known
 control registers the model implicitly.
+
+## HTTP status contract
+
+- Successful control creation: `201 Created`
+- Successful holding/transition ingest: `204 No Content`
+- Malformed or invalid input: `400 Bad Request`
+- Unknown control/model: `404 Not Found`
+- Duplicate control: `409 Conflict`
 
 ## What is intentionally not part of this version
 

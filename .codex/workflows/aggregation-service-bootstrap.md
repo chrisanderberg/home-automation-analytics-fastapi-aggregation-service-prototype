@@ -712,8 +712,8 @@ Ledger table:
 | ASB-005 | completed | ASB-002/003/004 | main orchestrator | holding service/tests | 4 focused tests; 96 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues after origin was connected | `df341b1` | — | complete |
 | ASB-006 | completed | ASB-002/003/004 | main orchestrator | transition service/tests | 5 focused tests; 101 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `fb4abde` | — | complete |
 | ASB-007 | completed | ASB-002/005/006 | main orchestrator | control/ingest API/tests | 12 focused tests; 113 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `e0f2b9d` | — | complete |
-| ASB-008 | in_progress | ASB-002/003/004/000 | main orchestrator | export service/API/tests | — | — | — | — | implement and test |
-| ASB-009 | pending | ASB-007/008 | unassigned | docs/e2e tests | — | — | — | — | wait |
+| ASB-008 | completed | ASB-002/003/004/000 | main orchestrator | export service/API/tests | 7 focused tests; 120 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `d7f63fe` | — | complete |
+| ASB-009 | in_progress | ASB-007/008 | main orchestrator | docs/e2e tests | — | — | — | — | implement and test |
 | ASB-010 | pending | all | main orchestrator | integration/ledger | — | — | — | — | wait |
 
 For an active feature, append a dated evidence block below the table:
@@ -877,6 +877,23 @@ Resolutions: none required.
 Commit SHA: `e0f2b9d`
 Blockers: none.
 Next action: implement ASB-008 merged dense CSV export.
+
+Feature: ASB-008
+Started: 2026-06-19
+Worker/thread: main orchestrator
+Base commit: `e0f2b9d`
+Files owned: CSV export service and route, export API tests, route inventory
+update, and ledger state
+Inspection notes: export validates inclusive quarter ranges, queries only
+selected blobs, emits dynamic state/transition columns, and writes all 10080
+rows in canonical order even for empty selected data.
+Commands and results: 7 focused export tests and 120 full tests passed; Ruff
+lint and format checks passed; strict mypy passed.
+Review findings: CodeRabbit raised 0 issues.
+Resolutions: none required.
+Commit SHA: `d7f63fe`
+Blockers: none.
+Next action: complete ASB-009 documentation and end-to-end hardening.
 
 ## 8. Failure and escalation rules
 
