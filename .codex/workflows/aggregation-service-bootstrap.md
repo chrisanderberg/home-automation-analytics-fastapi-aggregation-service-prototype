@@ -706,9 +706,9 @@ Ledger table:
 |---|---|---|---|---|---|---|---|---|---|
 | ASB-000 | completed | — | main orchestrator | workflow/decision docs | documentation checks passed | owner decisions approved; CodeRabbit could not diff the repository root commit because it has no parent | `a04ca66` | — | complete |
 | ASB-001 | completed | ASB-000 | main orchestrator | project/app skeleton | 9 tests; Ruff lint/format; strict mypy passed | CodeRabbit found one major transaction issue; fixed with commit/rollback tests; rerun raised 0 issues | `590de48` | — | complete |
-| ASB-002 | in_progress | ASB-001 | main orchestrator | storage/schema | — | — | — | — | implement and test |
+| ASB-002 | completed | ASB-001 | main orchestrator | storage/schema | 15 focused tests; 58 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `999e735` | — | complete |
 | ASB-003 | completed | ASB-001 | main orchestrator | domain/blob | 34 focused tests; 43 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `7fc898e` | — | complete |
-| ASB-004 | ready | ASB-001 | unassigned | domain/time/clocks | — | — | — | — | begin foundation work |
+| ASB-004 | in_progress | ASB-001 | main orchestrator | domain/time/clocks | — | — | — | — | implement and test |
 | ASB-005 | pending | ASB-002/003/004 | unassigned | holding service/tests | — | — | — | — | wait |
 | ASB-006 | pending | ASB-002/003/004 | unassigned | transition service/tests | — | — | — | — | wait |
 | ASB-007 | pending | ASB-002/005/006 | unassigned | control/ingest API/tests | — | — | — | — | wait |
@@ -789,6 +789,24 @@ Resolutions: none required.
 Commit SHA: `7fc898e`
 Blockers: none
 Next action: implement ASB-002 storage.
+
+Feature: ASB-002
+Started: 2026-06-19
+Worker/thread: main orchestrator
+Base commit: `7fc898e`
+Files owned: storage package, application schema initialization, storage tests,
+and ledger state
+Inspection notes: implemented the exact three-table schema, create-only control
+registration, implicit model registration inside the aggregate transaction,
+inclusive aggregate range reads, and bounded locked/busy retry.
+Commands and results: 15 focused storage tests and 58 full tests passed; Ruff
+lint and format checks passed; strict mypy passed. Eight concurrent writers
+produced the exact expected counter with no lost updates.
+Review findings: CodeRabbit raised 0 issues.
+Resolutions: none required.
+Commit SHA: `999e735`
+Blockers: none
+Next action: implement ASB-004 time and clock primitives.
 
 ## 8. Failure and escalation rules
 
