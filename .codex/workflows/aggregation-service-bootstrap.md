@@ -710,8 +710,8 @@ Ledger table:
 | ASB-003 | completed | ASB-001 | main orchestrator | domain/blob | 34 focused tests; 43 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `7fc898e` | — | complete |
 | ASB-004 | completed | ASB-001 | main orchestrator | domain/time/clocks | 34 focused tests; 92 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues after one rate-limit cooldown | `580917b` | — | complete |
 | ASB-005 | completed | ASB-002/003/004 | main orchestrator | holding service/tests | 4 focused tests; 96 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues after origin was connected | `df341b1` | — | complete |
-| ASB-006 | in_progress | ASB-002/003/004 | main orchestrator | transition service/tests | — | — | — | — | implement and test |
-| ASB-007 | pending | ASB-002/005/006 | unassigned | control/ingest API/tests | — | — | — | — | wait |
+| ASB-006 | completed | ASB-002/003/004 | main orchestrator | transition service/tests | 5 focused tests; 101 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `fb4abde` | — | complete |
+| ASB-007 | in_progress | ASB-002/005/006 | main orchestrator | control/ingest API/tests | — | — | — | — | implement and test |
 | ASB-008 | pending | ASB-002/003/004/000 | unassigned | export service/API/tests | — | — | — | — | wait |
 | ASB-009 | pending | ASB-007/008 | unassigned | docs/e2e tests | — | — | — | — | wait |
 | ASB-010 | pending | all | main orchestrator | integration/ledger | — | — | — | — | wait |
@@ -844,6 +844,22 @@ Resolutions: reran the mandatory review successfully after remote setup.
 Commit SHA: `df341b1`
 Blockers: none.
 Next action: commit ASB-005 and begin ASB-006.
+
+Feature: ASB-006
+Started: 2026-06-19
+Worker/thread: main orchestrator
+Base commit: `df341b1`
+Files owned: transition service, transition service tests, and ledger state
+Inspection notes: validates directed state pairs, projects one event instant
+onto every defined clock, selects the UTC quarter, and uses implicit model
+registration inside one atomic aggregate mutation.
+Commands and results: 5 focused transition tests and 101 full tests passed;
+Ruff lint and format checks passed; strict mypy passed.
+Review findings: CodeRabbit raised 0 issues.
+Resolutions: none required.
+Commit SHA: `fb4abde`
+Blockers: none.
+Next action: implement ASB-007 strict control and ingest routes.
 
 ## 8. Failure and escalation rules
 
