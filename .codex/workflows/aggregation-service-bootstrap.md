@@ -705,10 +705,10 @@ Ledger table:
 | Feature | Status | Dependencies | Worker/thread | Files owned | Test results | Review findings/resolutions | Commit SHA | Blockers | Next action |
 |---|---|---|---|---|---|---|---|---|---|
 | ASB-000 | completed | — | main orchestrator | workflow/decision docs | documentation checks passed | owner decisions approved; CodeRabbit could not diff the repository root commit because it has no parent | `a04ca66` | — | complete |
-| ASB-001 | in_progress | ASB-000 | main orchestrator | project/app skeleton | — | — | — | — | implement and test |
-| ASB-002 | pending | ASB-001 | unassigned | storage/schema | — | — | — | — | wait |
-| ASB-003 | pending | ASB-001 | unassigned | domain/blob | — | — | — | — | wait |
-| ASB-004 | pending | ASB-001 | unassigned | domain/time/clocks | — | — | — | — | wait |
+| ASB-001 | completed | ASB-000 | main orchestrator | project/app skeleton | 9 tests; Ruff lint/format; strict mypy passed | CodeRabbit found one major transaction issue; fixed with commit/rollback tests; rerun raised 0 issues | `590de48` | — | complete |
+| ASB-002 | ready | ASB-001 | unassigned | storage/schema | — | — | — | — | begin foundation work |
+| ASB-003 | ready | ASB-001 | unassigned | domain/blob | — | — | — | — | begin foundation work |
+| ASB-004 | ready | ASB-001 | unassigned | domain/time/clocks | — | — | — | — | begin foundation work |
 | ASB-005 | pending | ASB-002/003/004 | unassigned | holding service/tests | — | — | — | — | wait |
 | ASB-006 | pending | ASB-002/003/004 | unassigned | transition service/tests | — | — | — | — | wait |
 | ASB-007 | pending | ASB-002/005/006 | unassigned | control/ingest API/tests | — | — | — | — | wait |
@@ -755,6 +755,24 @@ valid `HEAD`.
 Commit SHA: `a04ca66`
 Blockers: none
 Next action: begin ASB-001.
+
+Feature: ASB-001
+Started: 2026-06-19
+Worker/thread: main orchestrator
+Base commit: `8e3f185`
+Files owned: project manifest/lockfile, app/config/database skeleton, bootstrap
+tests, Makefile, README bootstrap instructions, and workflow ledger state
+Inspection notes: Python 3.12.7 and uv 0.8.0 were available. The app factory
+accepts injected settings and exposes no business routes.
+Commands and results: `uv sync --all-groups` succeeded; 9 pytest tests passed;
+Ruff lint and format checks passed; strict mypy passed.
+Review findings: CodeRabbit raised one major issue: successful writes in the
+SQLite connection context manager were not committed.
+Resolutions: added explicit commit/rollback behavior and persistence/rollback
+regression tests. CodeRabbit rerun raised 0 issues.
+Commit SHA: `590de48`
+Blockers: none
+Next action: implement ASB-002, ASB-003, and ASB-004 foundations.
 
 ## 8. Failure and escalation rules
 
