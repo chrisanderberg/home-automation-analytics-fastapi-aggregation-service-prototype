@@ -706,8 +706,8 @@ Ledger table:
 |---|---|---|---|---|---|---|---|---|---|
 | ASB-000 | completed | — | main orchestrator | workflow/decision docs | documentation checks passed | owner decisions approved; CodeRabbit could not diff the repository root commit because it has no parent | `a04ca66` | — | complete |
 | ASB-001 | completed | ASB-000 | main orchestrator | project/app skeleton | 9 tests; Ruff lint/format; strict mypy passed | CodeRabbit found one major transaction issue; fixed with commit/rollback tests; rerun raised 0 issues | `590de48` | — | complete |
-| ASB-002 | ready | ASB-001 | unassigned | storage/schema | — | — | — | — | begin foundation work |
-| ASB-003 | in_progress | ASB-001 | main orchestrator | domain/blob | — | — | — | — | implement and test |
+| ASB-002 | in_progress | ASB-001 | main orchestrator | storage/schema | — | — | — | — | implement and test |
+| ASB-003 | completed | ASB-001 | main orchestrator | domain/blob | 34 focused tests; 43 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `7fc898e` | — | complete |
 | ASB-004 | ready | ASB-001 | unassigned | domain/time/clocks | — | — | — | — | begin foundation work |
 | ASB-005 | pending | ASB-002/003/004 | unassigned | holding service/tests | — | — | — | — | wait |
 | ASB-006 | pending | ASB-002/003/004 | unassigned | transition service/tests | — | — | — | — | wait |
@@ -773,6 +773,22 @@ regression tests. CodeRabbit rerun raised 0 issues.
 Commit SHA: `590de48`
 Blockers: none
 Next action: implement ASB-002, ASB-003, and ASB-004 foundations.
+
+Feature: ASB-003
+Started: 2026-06-19
+Worker/thread: main orchestrator
+Base commit: `c94a468`
+Files owned: `src/aggregation_service/domain/blob.py`,
+`src/aggregation_service/domain/__init__.py`, blob unit tests, and ledger state
+Inspection notes: preserved the canonical 2016-bucket, five-clock,
+little-endian `u64` layout and transition destination compaction.
+Commands and results: 34 focused blob tests and 43 full tests passed; Ruff lint
+and format checks passed; strict mypy passed.
+Review findings: CodeRabbit raised 0 issues.
+Resolutions: none required.
+Commit SHA: `7fc898e`
+Blockers: none
+Next action: implement ASB-002 storage.
 
 ## 8. Failure and escalation rules
 

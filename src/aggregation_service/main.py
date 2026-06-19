@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from aggregation_service.config import Settings, load_settings
-from aggregation_service.database import prepare_database_path
+from aggregation_service.storage import Store
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -16,8 +16,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        prepare_database_path(resolved_settings.db_path)
+        store = Store(resolved_settings.db_path)
+        store.initialize()
         app.state.settings = resolved_settings
+        app.state.store = store
         yield
 
     return FastAPI(
