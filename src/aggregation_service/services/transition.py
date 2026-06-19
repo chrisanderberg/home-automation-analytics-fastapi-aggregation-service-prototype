@@ -1,0 +1,76 @@
+"""User-transition validation and atomic aggregation."""
+
+from contextlib import suppress
+
+from aggregation_service.domain.blob import AggregateBlob
+from aggregation_service.domain.time import (
+    Clock,
+    UndefinedClockError,
+    bucket_at_apparent_solar,
+    bucket_at_local,
+    bucket_at_mean_solar,
+    bucket_at_unequal_hours,
+    bucket_at_utc,
+    epoch_millis,
+    parse_timestamp,
+    quarter_index_at,
+)
+from aggregation_service.services.holding import ClockLocation
+from aggregation_service.storage import Store
+
+
+class TransitionService:
+    def __init__(self, store: Store, location: ClockLocation) -> None:
+        self.store = store
+        self.location = location
+
+    def ingest(
+        self,
+        control_id: str,
+        model_id: str,
+        from_state: int,
+        to_state: int,
+        timestamp: str,
+    ) -> None:
+        timestamp_ms = epoch_millis(parse_timestamp(timestamp))
+        control = self.store.get_control(control_id)
+        if not 0 <= from_state < control.num_states:
+            raise ValueError("fromState index out of range")
+        if not 0 <= to_state < control.num_states:
+            raise ValueError("toState index out of range")
+        if from_state == to_state:
+            raise ValueError("self transitions are not allowed")
+
+        buckets = {
+            Clock.UTC: bucket_at_utc(timestamp_ms),
+            Clock.LOCAL: bucket_at_local(timestamp_ms, self.location.timezone),
+            Clock.MEAN_SOLAR: bucket_at_mean_solar(
+                timestamp_ms,
+                self.location.latitude,
+                self.location.longitude,
+            ),
+            Clock.APPARENT_SOLAR: bucket_at_apparent_solar(
+                timestamp_ms,
+                self.location.latitude,
+                self.location.longitude,
+            ),
+        }
+        with suppress(UndefinedClockError):
+            buckets[Clock.UNEQUAL_HOURS] = bucket_at_unequal_hours(
+                timestamp_ms,
+                self.location.latitude,
+                self.location.longitude,
+            )
+
+        quarter_index = quarter_index_at(timestamp_ms)
+
+        def update(_quarter_index: int, blob: AggregateBlob) -> None:
+            for clock, bucket in buckets.items():
+                blob.add_transition(from_state, to_state, clock, bucket)
+
+        self.store.mutate_aggregates(
+            control_id,
+            model_id,
+            [quarter_index],
+            update,
+        )
