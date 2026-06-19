@@ -713,8 +713,8 @@ Ledger table:
 | ASB-006 | completed | ASB-002/003/004 | main orchestrator | transition service/tests | 5 focused tests; 101 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `fb4abde` | — | complete |
 | ASB-007 | completed | ASB-002/005/006 | main orchestrator | control/ingest API/tests | 12 focused tests; 113 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `e0f2b9d` | — | complete |
 | ASB-008 | completed | ASB-002/003/004/000 | main orchestrator | export service/API/tests | 7 focused tests; 120 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `d7f63fe` | — | complete |
-| ASB-009 | in_progress | ASB-007/008 | main orchestrator | docs/e2e tests | — | — | — | — | implement and test |
-| ASB-010 | pending | all | main orchestrator | integration/ledger | — | — | — | — | wait |
+| ASB-009 | completed | ASB-007/008 | main orchestrator | docs/e2e tests | 1 focused e2e test; 121 full tests; Ruff and mypy passed | CodeRabbit found one minor missing status assertion; fixed; rerun raised 0 issues | `f5cf618` | — | complete |
+| ASB-010 | in_progress | all | main orchestrator | integration/ledger | — | — | — | — | run final integration |
 
 For an active feature, append a dated evidence block below the table:
 
@@ -894,6 +894,26 @@ Resolutions: none required.
 Commit SHA: `d7f63fe`
 Blockers: none.
 Next action: complete ASB-009 documentation and end-to-end hardening.
+
+Feature: ASB-009
+Started: 2026-06-19
+Worker/thread: main orchestrator
+Base commit: `d7f63fe`
+Files owned: README refinement, architecture/operations/testing guides,
+production-surface end-to-end test, and ledger state
+Inspection notes: documented installation, required location configuration,
+control registration, ingest, dense CSV export, database ownership, test
+commands, and responsibility boundaries without reintroducing legacy patterns.
+Commands and results: focused end-to-end test and 121 full tests passed; Ruff
+lint and format checks passed; strict mypy passed; Makefile command expansion
+matched the documented commands.
+Review findings: CodeRabbit raised one minor issue: bounded CSV responses were
+parsed before their status codes were asserted.
+Resolutions: added explicit Q1 and Q2 status assertions; CodeRabbit rerun raised
+0 issues.
+Commit SHA: `f5cf618`
+Blockers: none.
+Next action: execute ASB-010 final integration.
 
 ## 8. Failure and escalation rules
 
