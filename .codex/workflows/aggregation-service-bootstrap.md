@@ -714,7 +714,7 @@ Ledger table:
 | ASB-007 | completed | ASB-002/005/006 | main orchestrator | control/ingest API/tests | 12 focused tests; 113 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `e0f2b9d` | — | complete |
 | ASB-008 | completed | ASB-002/003/004/000 | main orchestrator | export service/API/tests | 7 focused tests; 120 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `d7f63fe` | — | complete |
 | ASB-009 | completed | ASB-007/008 | main orchestrator | docs/e2e tests | 1 focused e2e test; 121 full tests; Ruff and mypy passed | CodeRabbit found one minor missing status assertion; fixed; rerun raised 0 issues | `f5cf618` | — | complete |
-| ASB-010 | in_progress | all | main orchestrator | integration/ledger | — | — | — | — | run final integration |
+| ASB-010 | completed | all | main orchestrator | integration/ledger | frozen sync; 121 tests; Ruff; mypy; schema/route/blob checks passed | full-branch CodeRabbit review raised 0 issues | `d766e24` | — | complete |
 
 For an active feature, append a dated evidence block below the table:
 
@@ -914,6 +914,27 @@ Resolutions: added explicit Q1 and Q2 status assertions; CodeRabbit rerun raised
 Commit SHA: `f5cf618`
 Blockers: none.
 Next action: execute ASB-010 final integration.
+
+Feature: ASB-010
+Started: 2026-06-19
+Worker/thread: main orchestrator
+Base commit: `f5cf618`
+Files owned: final integration verification and workflow ledger
+Inspection notes: verified the complete branch against the approved local
+specifications and confirmed no snapshot, testing-only API, UI, analytics, or
+epoch-millisecond request behavior was introduced.
+Commands and results: `uv sync --frozen --all-groups`, `make test` (121
+passing), `make lint`, `make format-check`, and `make typecheck` passed. A
+separate production-surface script verified all four OpenAPI routes, the exact
+three-table schema, SQLite integrity/foreign keys, canonical blob lengths, and
+10080-row CSV export. Git history and ignored artifact checks passed.
+Review findings: final CodeRabbit review against `main` raised 0 issues.
+Resolutions: none required. The sole remaining test output is a third-party
+Starlette TestClient deprecation warning; all behavior passes and no service
+contract is affected.
+Commit SHA: `d766e24`
+Blockers: none.
+Next action: workflow complete.
 
 ## 8. Failure and escalation rules
 
