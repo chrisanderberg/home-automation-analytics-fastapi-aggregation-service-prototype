@@ -1,0 +1,74 @@
+"""Dense merged CSV export for reporting clients."""
+
+import csv
+import io
+from dataclasses import dataclass
+
+from aggregation_service.domain.time import CLOCK_SLUGS, Clock, bucket_label
+from aggregation_service.storage import Store
+
+
+@dataclass(frozen=True)
+class CsvExport:
+    content: str
+    filename: str
+
+
+class ExportService:
+    def __init__(self, store: Store) -> None:
+        self.store = store
+
+    def export(
+        self,
+        control_id: str,
+        model_id: str,
+        start_quarter: int | None = None,
+        end_quarter: int | None = None,
+    ) -> CsvExport:
+        if start_quarter is not None and end_quarter is not None and start_quarter > end_quarter:
+            raise ValueError("start-quarter must not be after end-quarter")
+
+        control = self.store.get_control(control_id)
+        aggregates = self.store.list_aggregates(
+            control_id,
+            model_id,
+            start_quarter,
+            end_quarter,
+        )
+        blobs = [blob for _quarter, blob in aggregates]
+
+        output = io.StringIO(newline="")
+        writer = csv.writer(output, lineterminator="\n")
+        writer.writerow(self._header(control.num_states))
+
+        for clock in Clock:
+            for bucket in range(2016):
+                row: list[str | int] = [CLOCK_SLUGS[clock], bucket_label(bucket)]
+                row.extend(
+                    sum(blob.holding(state, clock, bucket) for blob in blobs)
+                    for state in range(control.num_states)
+                )
+                row.extend(
+                    sum(blob.transition(from_state, to_state, clock, bucket) for blob in blobs)
+                    for from_state in range(control.num_states)
+                    for to_state in range(control.num_states)
+                    if from_state != to_state
+                )
+                writer.writerow(row)
+
+        return CsvExport(
+            content=output.getvalue(),
+            filename=f"{control_id}-{model_id}-data.csv",
+        )
+
+    @staticmethod
+    def _header(num_states: int) -> list[str]:
+        columns = ["clock", "tow_bucket"]
+        columns.extend(f"state_{state}_holding_ms" for state in range(num_states))
+        columns.extend(
+            f"transition_{from_state}_to_{to_state}_count"
+            for from_state in range(num_states)
+            for to_state in range(num_states)
+            if from_state != to_state
+        )
+        return columns

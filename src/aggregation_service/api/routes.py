@@ -3,10 +3,13 @@
 from typing import Annotated, cast
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from aggregation_service.config import Settings
+from aggregation_service.domain.time import parse_quarter
+from aggregation_service.services.export import ExportService
 from aggregation_service.services.holding import ClockLocation, HoldingService
 from aggregation_service.services.transition import TransitionService
 from aggregation_service.storage import Store
@@ -104,6 +107,29 @@ def ingest_transition(
         body.timestamp,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/data/{control_id}/{model_id}/data.csv")
+def export_data(
+    control_id: str,
+    model_id: str,
+    store: StoreDependency,
+    start_quarter: Annotated[str | None, Query(alias="start-quarter")] = None,
+    end_quarter: Annotated[str | None, Query(alias="end-quarter")] = None,
+) -> PlainTextResponse:
+    parsed_start = parse_quarter(start_quarter) if start_quarter is not None else None
+    parsed_end = parse_quarter(end_quarter) if end_quarter is not None else None
+    exported = ExportService(store).export(
+        control_id,
+        model_id,
+        parsed_start,
+        parsed_end,
+    )
+    return PlainTextResponse(
+        exported.content,
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{exported.filename}"'},
+    )
 
 
 def _location(settings: Settings) -> ClockLocation:

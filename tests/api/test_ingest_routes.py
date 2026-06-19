@@ -178,6 +178,7 @@ def test_route_inventory_contains_only_approved_business_routes(
 
     assert paths == {
         "/controls",
+        "/data/{control_id}/{model_id}/data.csv",
         "/holding-intervals/{control_id}/{model_id}",
         "/transitions/{control_id}/{model_id}",
     }

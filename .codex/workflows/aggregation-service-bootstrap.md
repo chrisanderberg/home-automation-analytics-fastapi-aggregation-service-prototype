@@ -711,8 +711,8 @@ Ledger table:
 | ASB-004 | completed | ASB-001 | main orchestrator | domain/time/clocks | 34 focused tests; 92 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues after one rate-limit cooldown | `580917b` | — | complete |
 | ASB-005 | completed | ASB-002/003/004 | main orchestrator | holding service/tests | 4 focused tests; 96 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues after origin was connected | `df341b1` | — | complete |
 | ASB-006 | completed | ASB-002/003/004 | main orchestrator | transition service/tests | 5 focused tests; 101 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `fb4abde` | — | complete |
-| ASB-007 | in_progress | ASB-002/005/006 | main orchestrator | control/ingest API/tests | — | — | — | — | implement and test |
-| ASB-008 | pending | ASB-002/003/004/000 | unassigned | export service/API/tests | — | — | — | — | wait |
+| ASB-007 | completed | ASB-002/005/006 | main orchestrator | control/ingest API/tests | 12 focused tests; 113 full tests; Ruff and mypy passed | CodeRabbit raised 0 issues | `e0f2b9d` | — | complete |
+| ASB-008 | in_progress | ASB-002/003/004/000 | main orchestrator | export service/API/tests | — | — | — | — | implement and test |
 | ASB-009 | pending | ASB-007/008 | unassigned | docs/e2e tests | — | — | — | — | wait |
 | ASB-010 | pending | all | main orchestrator | integration/ledger | — | — | — | — | wait |
 
@@ -860,6 +860,23 @@ Resolutions: none required.
 Commit SHA: `fb4abde`
 Blockers: none.
 Next action: implement ASB-007 strict control and ingest routes.
+
+Feature: ASB-007
+Started: 2026-06-19
+Worker/thread: main orchestrator
+Base commit: `fb4abde`
+Files owned: API models/routes/error mapping, app router wiring, API tests, and
+ledger state
+Inspection notes: exposed create-only controls plus holding and transition
+routes with exact JSON aliases, strict extra-field rejection, and deliberate
+FastAPI validation remapping from 422 to 400.
+Commands and results: 12 focused API tests and 113 full tests passed; Ruff lint
+and format checks passed; strict mypy passed.
+Review findings: CodeRabbit raised 0 issues.
+Resolutions: none required.
+Commit SHA: `e0f2b9d`
+Blockers: none.
+Next action: implement ASB-008 merged dense CSV export.
 
 ## 8. Failure and escalation rules
 
