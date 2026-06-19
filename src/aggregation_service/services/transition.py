@@ -42,6 +42,7 @@ class TransitionService:
     ) -> None:
         """Record one directed user transition for every clock where it is defined."""
 
+        # Resolve and validate the event completely before opening a write transaction.
         timestamp_ms = epoch_millis(parse_timestamp(timestamp))
         control = self.store.get_control(control_id)
         if not 0 <= from_state < control.num_states:
@@ -51,6 +52,8 @@ class TransitionService:
         if from_state == to_state:
             raise ValueError("self transitions are not allowed")
 
+        # A transition occupies one bucket per clock because it represents an
+        # instant rather than an elapsed interval.
         buckets = {
             Clock.UTC: bucket_at_utc(timestamp_ms),
             Clock.LOCAL: bucket_at_local(timestamp_ms, self.location.timezone),
@@ -77,9 +80,13 @@ class TransitionService:
         quarter_index = quarter_index_at(timestamp_ms)
 
         def update(_quarter_index: int, blob: AggregateBlob) -> None:
+            """Increment the directed transition cell selected for each clock."""
+
             for clock, bucket in buckets.items():
                 blob.add_transition(from_state, to_state, clock, bucket)
 
+        # One instant belongs to exactly one UTC quarter, but model registration
+        # and all clock increments still commit together.
         self.store.mutate_aggregates(
             control_id,
             model_id,

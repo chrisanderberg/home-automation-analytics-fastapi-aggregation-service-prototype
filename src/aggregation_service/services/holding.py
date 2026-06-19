@@ -50,6 +50,7 @@ class HoldingService:
     ) -> None:
         """Record real elapsed time for every defined clock in one transaction."""
 
+        # Validate the complete request before preparing any database mutation.
         start_ms = epoch_millis(parse_timestamp(start_time))
         end_ms = epoch_millis(parse_timestamp(end_time))
         if end_ms <= start_ms:
@@ -62,16 +63,22 @@ class HoldingService:
         # Quarter ownership is established before clock bucketing because one
         # request may update several seasonal rows but must commit them together.
         quarter_spans = split_by_utc_quarter(start_ms, end_ms)
+        # Precompute every clock allocation outside the write transaction. This
+        # keeps lock time focused on applying already-valid counter changes.
         spans_by_quarter = {
             span.quarter_index: self._clock_spans(span.start_ms, span.end_ms)
             for span in quarter_spans
         }
 
         def update(quarter_index: int, blob: AggregateBlob) -> None:
+            """Apply this quarter's precomputed clock spans to its packed blob."""
+
             for clock, spans in spans_by_quarter[quarter_index].items():
                 for span in spans:
                     blob.add_holding(state, clock, span.bucket, span.millis)
 
+        # The store invokes `update` for each quarter inside one atomic
+        # read-modify-write transaction.
         self.store.mutate_aggregates(
             control_id,
             model_id,

@@ -62,6 +62,8 @@ def split_by_utc_quarter(start_ms: int, end_ms: int) -> list[QuarterSpan]:
     validate_interval(start_ms, end_ms)
     spans: list[QuarterSpan] = []
     current = start_ms
+    # Each pass identifies the quarter owning `current` and ends the span at
+    # either that quarter's next boundary or the request's end.
     while current < end_ms:
         instant = from_epoch_millis(current)
         quarter_index = quarter_index_at(current)

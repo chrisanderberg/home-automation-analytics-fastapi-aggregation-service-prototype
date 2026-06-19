@@ -36,6 +36,8 @@ class ExportService:
         if start_quarter is not None and end_quarter is not None and start_quarter > end_quarter:
             raise ValueError("start-quarter must not be after end-quarter")
 
+        # Control metadata defines the dynamic CSV columns; selected blobs
+        # provide the quarter-scoped values to merge into those columns.
         control = self.store.get_control(control_id)
         aggregates = self.store.list_aggregates(
             control_id,
@@ -53,6 +55,8 @@ class ExportService:
         # rows, including zeros, so reporting clients need no sparse-data join.
         for clock in Clock:
             for bucket in range(2016):
+                # Each row is one clock coordinate and weekly bucket followed by
+                # every holding series, then every directed transition series.
                 row: list[str | int] = [CLOCK_SLUGS[clock], bucket_label(bucket)]
                 # Python integers keep cross-quarter sums exact even when the
                 # total exceeds the unsigned 64-bit format of one stored blob.
@@ -75,7 +79,12 @@ class ExportService:
 
     @staticmethod
     def _header(num_states: int) -> list[str]:
-        """Describe every holding and directed-transition series for a control."""
+        """Describe every holding and directed-transition series for a control.
+
+        Holdings are ordered by state. Transitions are ordered by source state,
+        then destination state with self transitions omitted, matching the
+        semantic iteration order used for every data row.
+        """
 
         columns = ["clock", "tow_bucket"]
         columns.extend(f"state_{state}_holding_ms" for state in range(num_states))

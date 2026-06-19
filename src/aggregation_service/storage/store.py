@@ -61,6 +61,8 @@ class Store:
         """Persist a new control without permitting implicit metadata updates."""
 
         labels = _validate_control(control_id, num_states, state_labels)
+        # Labels are optional display metadata. JSON keeps their ordered list in
+        # the settled three-table schema without affecting blob interpretation.
         encoded_labels = json.dumps(labels) if labels is not None else None
         try:
             with self.transaction() as connection:
@@ -118,6 +120,8 @@ class Store:
         if not self.model_exists(control_id, model_id):
             raise UnknownModelError(f"unknown model: {control_id}/{model_id}")
 
+        # Build one bounded query so SQLite filters seasonal rows before packed
+        # bytes are loaded and validated in Python.
         clauses = ["control_id = ?", "model_id = ?"]
         parameters: list[object] = [control_id, model_id]
         if start_quarter is not None:
@@ -136,6 +140,8 @@ class Store:
         with self._connection() as connection:
             rows = connection.execute(query, parameters).fetchall()
 
+        # Decoding at the storage boundary ensures corrupt bytes never reach
+        # services as apparently valid aggregate objects.
         aggregates: list[tuple[int, AggregateBlob]] = []
         for quarter_index, packed in rows:
             aggregates.append(
@@ -323,6 +329,8 @@ def _decode_control(row: tuple[object, ...]) -> Control:
     num_states = int(str(row[1]))
     raw_labels = row[2]
     labels: tuple[str, ...] | None = None
+    # Both nullable and JSON-backed label forms ultimately pass through the
+    # same metadata validator so callers receive one trustworthy `Control`.
     if raw_labels is not None:
         try:
             decoded = json.loads(str(raw_labels))

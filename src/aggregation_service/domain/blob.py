@@ -41,7 +41,11 @@ def byte_length(num_states: int) -> int:
 
 
 def hold_index(state: int, clock: int, bucket: int, num_states: int) -> int:
-    """Locate one state's elapsed-time counter in the holding region."""
+    """Locate one state's elapsed-time counter in the holding region.
+
+    Each state owns one complete five-clock week, making state, clock, and
+    bucket the natural nesting order when inspecting the packed bytes.
+    """
 
     validate_num_states(num_states)
     _validate_state(state, num_states)
@@ -71,6 +75,8 @@ def transition_index(
         raise BlobError("self transitions have no storage slot")
 
     destination_offset = to_state if to_state < from_state else to_state - 1
+    # Transition groups are ordered by source state, then by the compacted list
+    # of all other destination states.
     transition_group = from_state * (num_states - 1) + destination_offset
     return (
         num_states * GROUP_SIZE + transition_group * GROUP_SIZE + clock * BUCKETS_PER_WEEK + bucket
@@ -162,6 +168,8 @@ class AggregateBlob:
     def iter_values(self) -> Iterator[int]:
         """Expose counters in canonical storage order for deterministic consumers."""
 
+        # Reading consecutive eight-byte cells preserves the exact order used by
+        # indexes, persistence, exhaustive tests, and cell-wise merging.
         for offset in range(0, len(self._data), _U64.size):
             yield _U64.unpack_from(self._data, offset)[0]
 
@@ -180,12 +188,15 @@ def iter_merged_values(blobs: Iterable[AggregateBlob], num_states: int) -> Itera
     """
 
     validate_num_states(num_states)
+    # Align each blob as an iterator over the same canonical cell order.
     iterators: list[Iterator[int]] = []
     for blob in blobs:
         if blob.num_states != num_states:
             raise BlobError("cannot merge blobs with different state counts")
         iterators.append(blob.iter_values())
 
+    # Summing corresponding cells produces a merged logical blob without
+    # allocating another persisted-size byte array.
     for _ in range(value_count(num_states)):
         yield sum(next(iterator) for iterator in iterators)
 

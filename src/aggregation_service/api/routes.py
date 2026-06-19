@@ -137,6 +137,8 @@ def export_data(
 ) -> PlainTextResponse:
     """Return the reporting contract as one dense, quarter-merged CSV file."""
 
+    # Keep quarter syntax at the HTTP boundary; the export service receives the
+    # sortable indexes used by storage and has no knowledge of query strings.
     parsed_start = parse_quarter(start_quarter) if start_quarter is not None else None
     parsed_end = parse_quarter(end_quarter) if end_quarter is not None else None
     exported = ExportService(store).export(

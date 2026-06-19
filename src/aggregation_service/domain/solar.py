@@ -156,6 +156,8 @@ def split_with_offset(
     validate_interval(start_ms, end_ms)
     spans: list[BucketSpan] = []
     current = start_ms
+    # Treat the solar clock as an adjusted wall clock for one span at a time:
+    # find its next five-minute boundary there, then translate it back to UTC.
     while current < end_ms:
         offset = offset_minutes(current)
         adjusted_ms = current + int(offset * MILLIS_PER_MINUTE)

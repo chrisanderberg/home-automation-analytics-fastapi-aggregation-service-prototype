@@ -22,6 +22,8 @@ def parse_timestamp(value: str) -> datetime:
 
     if not _TIMESTAMP_PATTERN.fullmatch(value):
         raise TimeError("timestamp must use ISO 8601 with milliseconds and an explicit offset")
+    # `datetime.fromisoformat` understands numeric offsets; translating `Z`
+    # gives both UTC spellings one parser path after contract validation.
     normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
     try:
         parsed = datetime.fromisoformat(normalized)

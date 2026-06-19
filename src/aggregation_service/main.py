@@ -12,7 +12,11 @@ from aggregation_service.storage import Store
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
-    """Build an application whose dependencies can be replaced in tests."""
+    """Assemble the production HTTP application around validated process settings.
+
+    Passing settings explicitly gives tests isolated databases without creating
+    a second application shape or a testing-only API.
+    """
 
     resolved_settings = settings or load_settings()
 
@@ -26,6 +30,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.store = store
         yield
 
+    # The application has three cross-cutting concerns: initialize canonical
+    # storage, translate errors into the public contract, and expose the routes.
     app = FastAPI(
         title="Home Automation Aggregation Service",
         version="0.1.0",

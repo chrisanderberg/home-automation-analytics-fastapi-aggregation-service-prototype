@@ -109,6 +109,8 @@ def split_by_bucket_change(
     validate_interval(start_ms, end_ms)
     spans: list[BucketSpan] = []
     current = start_ms
+    # Build a lossless partition: identify the current bucket, find the first
+    # instant outside it, and record the real elapsed time between those points.
     while current < end_ms:
         bucket = bucket_at(current)
         boundary = next_bucket_change(current, bucket, bucket_at, search_minutes)
