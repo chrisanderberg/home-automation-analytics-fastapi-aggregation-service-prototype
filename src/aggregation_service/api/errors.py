@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from aggregation_service.domain.time import TimeError
+from aggregation_service.domain.timestamps import TimeError
 from aggregation_service.storage.errors import (
     DuplicateControlError,
     StorageIntegrityError,

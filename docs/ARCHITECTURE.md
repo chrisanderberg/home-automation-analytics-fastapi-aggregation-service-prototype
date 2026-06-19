@@ -7,7 +7,7 @@ boundary is four HTTP endpoints; its downstream boundary is merged CSV.
 
 1. FastAPI validates strict JSON and maps contract errors.
 2. Holding and transition services validate domain state.
-3. UTC quarter and five-clock functions project the event.
+3. Quarter, civil-bucket, and solar modules project the event.
 4. The storage layer opens one `BEGIN IMMEDIATE` transaction.
 5. The model registration and every affected aggregate blob are committed
    together.

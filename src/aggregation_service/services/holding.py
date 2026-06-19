@@ -5,19 +5,20 @@ from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
 from aggregation_service.domain.blob import AggregateBlob
-from aggregation_service.domain.time import (
+from aggregation_service.domain.buckets import (
     BucketSpan,
     Clock,
-    UndefinedClockError,
-    epoch_millis,
-    parse_timestamp,
-    split_by_utc_quarter,
-    split_interval_apparent_solar,
     split_interval_local,
-    split_interval_mean_solar,
-    split_interval_unequal_hours,
     split_interval_utc,
 )
+from aggregation_service.domain.quarters import split_by_utc_quarter
+from aggregation_service.domain.solar import (
+    UndefinedClockError,
+    split_interval_apparent_solar,
+    split_interval_mean_solar,
+    split_interval_unequal_hours,
+)
+from aggregation_service.domain.timestamps import epoch_millis, parse_timestamp
 from aggregation_service.storage import Store
 
 

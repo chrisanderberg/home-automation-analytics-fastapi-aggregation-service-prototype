@@ -19,6 +19,7 @@ More detail:
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Operating guide](docs/OPERATIONS.md)
+- [Reviewer guide](docs/REVIEWING.md)
 - [Testing guide](docs/TESTING.md)
 
 Run the empty application skeleton with required location settings:

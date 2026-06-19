@@ -1,78 +1,41 @@
 """Merged dense CSV API tests."""
 
-import csv
-import io
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from aggregation_service.config import Settings
-from aggregation_service.main import create_app
+from tests.support import (
+    app_client,
+    create_control,
+    csv_rows,
+    ingest_holding,
+    ingest_transition,
+)
 
 
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
     """Provide the production app with isolated canonical storage."""
 
-    app = create_app(
-        Settings(
-            db_path=tmp_path / "service.sqlite",
-            timezone="UTC",
-            latitude=37.7749,
-            longitude=-122.4194,
-        )
-    )
-    with TestClient(app) as result:
+    for result, _app in app_client(tmp_path):
         yield result
 
 
 def seed_control_and_model(client: TestClient) -> None:
     """Create the smallest dataset that exercises holding and transition export."""
 
-    assert (
-        client.post(
-            "/controls",
-            json={"controlId": "light", "numStates": 2},
-        ).status_code
-        == 201
-    )
-    assert (
-        client.post(
-            "/holding-intervals/light/weekday",
-            json={
-                "state": 1,
-                "startTime": "2025-01-06T00:00:00.000Z",
-                "endTime": "2025-01-06T00:05:00.000Z",
-            },
-        ).status_code
-        == 204
-    )
-    assert (
-        client.post(
-            "/transitions/light/weekday",
-            json={
-                "fromState": 0,
-                "toState": 1,
-                "timestamp": "2025-01-06T00:02:00.000Z",
-            },
-        ).status_code
-        == 204
-    )
-
-
-def rows(response_text: str) -> list[list[str]]:
-    """Parse an HTTP CSV body into review-friendly cells."""
-
-    return list(csv.reader(io.StringIO(response_text)))
+    create_control(client)
+    ingest_holding(client)
+    ingest_transition(client)
 
 
 def test_export_is_dense_and_has_canonical_header_order(client: TestClient) -> None:
     seed_control_and_model(client)
 
     response = client.get("/data/light/weekday/data.csv")
-    parsed = rows(response.text)
+    parsed = csv_rows(response.text)
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/csv")
@@ -93,20 +56,14 @@ def test_export_is_dense_and_has_canonical_header_order(client: TestClient) -> N
 
 def test_selected_quarters_are_merged_before_export(client: TestClient) -> None:
     seed_control_and_model(client)
-    assert (
-        client.post(
-            "/holding-intervals/light/weekday",
-            json={
-                "state": 1,
-                "startTime": "2025-04-07T00:00:00.000Z",
-                "endTime": "2025-04-07T00:05:00.000Z",
-            },
-        ).status_code
-        == 204
+    ingest_holding(
+        client,
+        start_time="2025-04-07T00:00:00.000Z",
+        end_time="2025-04-07T00:05:00.000Z",
     )
 
-    all_rows = rows(client.get("/data/light/weekday/data.csv").text)
-    first_rows = rows(
+    all_rows = csv_rows(client.get("/data/light/weekday/data.csv").text)
+    first_rows = csv_rows(
         client.get("/data/light/weekday/data.csv?start-quarter=2025-Q1&end-quarter=2025-Q1").text
     )
 
@@ -118,7 +75,7 @@ def test_empty_valid_range_returns_dense_zero_rows(client: TestClient) -> None:
     seed_control_and_model(client)
 
     response = client.get("/data/light/weekday/data.csv?start-quarter=2030-Q1&end-quarter=2030-Q4")
-    parsed = rows(response.text)
+    parsed = csv_rows(response.text)
 
     assert response.status_code == 200
     assert len(parsed) == 10_081

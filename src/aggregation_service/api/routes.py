@@ -8,7 +8,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from aggregation_service.config import Settings
-from aggregation_service.domain.time import parse_quarter
+from aggregation_service.domain.quarters import parse_quarter
 from aggregation_service.services.export import ExportService
 from aggregation_service.services.holding import ClockLocation, HoldingService
 from aggregation_service.services.transition import TransitionService

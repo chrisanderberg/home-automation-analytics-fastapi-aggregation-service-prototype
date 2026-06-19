@@ -4,7 +4,7 @@ import csv
 import io
 from dataclasses import dataclass
 
-from aggregation_service.domain.time import CLOCK_SLUGS, Clock, bucket_label
+from aggregation_service.domain.buckets import CLOCK_SLUGS, Clock, bucket_label
 from aggregation_service.storage import Store
 
 

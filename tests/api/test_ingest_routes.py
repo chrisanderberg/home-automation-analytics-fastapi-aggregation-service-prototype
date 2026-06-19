@@ -7,24 +7,14 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from aggregation_service.config import Settings
-from aggregation_service.main import create_app
+from tests.support import app_client, create_control
 
 
 @pytest.fixture
 def client_and_app(tmp_path: Path) -> Iterator[tuple[TestClient, FastAPI]]:
     """Provide both the public client and app state for persistence assertions."""
 
-    app = create_app(
-        Settings(
-            db_path=tmp_path / "service.sqlite",
-            timezone="UTC",
-            latitude=37.7749,
-            longitude=-122.4194,
-        )
-    )
-    with TestClient(app) as result:
-        yield result, app
+    yield from app_client(tmp_path)
 
 
 @pytest.fixture
@@ -34,22 +24,8 @@ def client(client_and_app: tuple[TestClient, FastAPI]) -> TestClient:
     return client_and_app[0]
 
 
-def create_control(client: TestClient) -> None:
-    """Register the shared three-state control used by ingest contract tests."""
-
-    response = client.post(
-        "/controls",
-        json={
-            "controlId": "light",
-            "numStates": 3,
-            "stateLabels": ["off", "dim", "bright"],
-        },
-    )
-    assert response.status_code == 201
-
-
 def test_create_control_is_create_only(client: TestClient) -> None:
-    create_control(client)
+    create_control(client, num_states=3, state_labels=["off", "dim", "bright"])
 
     response = client.post(
         "/controls",
@@ -75,7 +51,7 @@ def test_holding_route_commits_and_registers_model(
     client_and_app: tuple[TestClient, FastAPI],
 ) -> None:
     client, app = client_and_app
-    create_control(client)
+    create_control(client, num_states=3, state_labels=["off", "dim", "bright"])
 
     response = client.post(
         "/holding-intervals/light/weekday",
@@ -95,7 +71,7 @@ def test_transition_route_commits_and_registers_model(
     client_and_app: tuple[TestClient, FastAPI],
 ) -> None:
     client, app = client_and_app
-    create_control(client)
+    create_control(client, num_states=3, state_labels=["off", "dim", "bright"])
 
     response = client.post(
         "/transitions/light/weekday",
@@ -145,7 +121,7 @@ def test_invalid_ingest_returns_400_without_model(
     body: dict[str, object],
 ) -> None:
     client, app = client_and_app
-    create_control(client)
+    create_control(client, num_states=3, state_labels=["off", "dim", "bright"])
 
     response = client.post(path, json=body)
 

@@ -3,17 +3,21 @@
 from contextlib import suppress
 
 from aggregation_service.domain.blob import AggregateBlob
-from aggregation_service.domain.time import (
+from aggregation_service.domain.buckets import (
     Clock,
+    bucket_at_local,
+    bucket_at_utc,
+)
+from aggregation_service.domain.quarters import quarter_index_at
+from aggregation_service.domain.solar import (
     UndefinedClockError,
     bucket_at_apparent_solar,
-    bucket_at_local,
     bucket_at_mean_solar,
     bucket_at_unequal_hours,
-    bucket_at_utc,
+)
+from aggregation_service.domain.timestamps import (
     epoch_millis,
     parse_timestamp,
-    quarter_index_at,
 )
 from aggregation_service.services.holding import ClockLocation
 from aggregation_service.storage import Store
