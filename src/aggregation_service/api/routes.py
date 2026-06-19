@@ -18,32 +18,44 @@ router = APIRouter()
 
 
 class StrictModel(BaseModel):
+    """Base request contract that rejects fields outside the public schema."""
+
     model_config = ConfigDict(extra="forbid")
 
 
 class CreateControlRequest(StrictModel):
+    """Public metadata required to create one discrete control."""
+
     control_id: str = Field(alias="controlId", min_length=1)
     num_states: int = Field(alias="numStates", ge=2, le=10)
     state_labels: list[str] | None = Field(default=None, alias="stateLabels")
 
 
 class HoldingRequest(StrictModel):
+    """One observed interval during which a control stayed in a state."""
+
     state: int
     start_time: str = Field(alias="startTime")
     end_time: str = Field(alias="endTime")
 
 
 class TransitionRequest(StrictModel):
+    """One user-initiated directed change between control states."""
+
     from_state: int = Field(alias="fromState")
     to_state: int = Field(alias="toState")
     timestamp: str
 
 
 def get_store(request: Request) -> Store:
+    """Provide the process-owned canonical store to an HTTP handler."""
+
     return cast(Store, request.app.state.store)
 
 
 def get_settings(request: Request) -> Settings:
+    """Provide validated clock and database configuration to a handler."""
+
     return cast(Settings, request.app.state.settings)
 
 
@@ -53,6 +65,8 @@ SettingsDependency = Annotated[Settings, Depends(get_settings)]
 
 @router.post("/controls", status_code=status.HTTP_201_CREATED)
 def create_control(body: CreateControlRequest, store: StoreDependency) -> dict[str, object]:
+    """Register a new control and return its canonical metadata."""
+
     control = store.create_control(
         body.control_id,
         body.num_states,
@@ -76,6 +90,8 @@ def ingest_holding(
     store: StoreDependency,
     settings: SettingsDependency,
 ) -> Response:
+    """Accept one holding interval only after its aggregate update commits."""
+
     service = HoldingService(store, _location(settings))
     service.ingest(
         control_id,
@@ -98,6 +114,8 @@ def ingest_transition(
     store: StoreDependency,
     settings: SettingsDependency,
 ) -> Response:
+    """Accept one user transition only after its aggregate update commits."""
+
     service = TransitionService(store, _location(settings))
     service.ingest(
         control_id,
@@ -117,6 +135,8 @@ def export_data(
     start_quarter: Annotated[str | None, Query(alias="start-quarter")] = None,
     end_quarter: Annotated[str | None, Query(alias="end-quarter")] = None,
 ) -> PlainTextResponse:
+    """Return the reporting contract as one dense, quarter-merged CSV file."""
+
     parsed_start = parse_quarter(start_quarter) if start_quarter is not None else None
     parsed_end = parse_quarter(end_quarter) if end_quarter is not None else None
     exported = ExportService(store).export(
@@ -133,6 +153,8 @@ def export_data(
 
 
 def _location(settings: Settings) -> ClockLocation:
+    """Translate process settings into the clock projection context."""
+
     return ClockLocation(
         ZoneInfo(settings.timezone),
         settings.latitude,

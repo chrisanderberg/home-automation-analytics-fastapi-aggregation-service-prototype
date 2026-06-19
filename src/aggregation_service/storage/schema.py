@@ -28,4 +28,6 @@ CREATE TABLE IF NOT EXISTS aggregates (
 
 
 def initialize_schema(connection: sqlite3.Connection) -> None:
+    """Ensure a database contains the complete canonical metadata/blob schema."""
+
     connection.executescript(SCHEMA)

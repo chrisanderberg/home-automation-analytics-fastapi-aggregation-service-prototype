@@ -27,6 +27,8 @@ class UndefinedClockError(TimeError):
 
 
 class Clock(IntEnum):
+    """Stable storage order for the five parallel time coordinate systems."""
+
     UTC = 0
     LOCAL = 1
     MEAN_SOLAR = 2
@@ -45,6 +47,8 @@ CLOCK_SLUGS = {
 
 @dataclass(frozen=True)
 class QuarterSpan:
+    """One half-open interval wholly owned by a single UTC calendar quarter."""
+
     quarter_index: int
     start_ms: int
     end_ms: int
@@ -52,6 +56,8 @@ class QuarterSpan:
 
 @dataclass(frozen=True)
 class BucketSpan:
+    """Elapsed real time attributed to one weekly five-minute bucket."""
+
     bucket: int
     millis: int
 
@@ -70,12 +76,16 @@ def parse_timestamp(value: str) -> datetime:
 
 
 def epoch_millis(value: datetime) -> int:
+    """Represent a timezone-aware instant at the service's millisecond precision."""
+
     if value.tzinfo is None:
         raise TimeError("timestamp must be timezone-aware")
     return int(value.timestamp() * 1000)
 
 
 def parse_quarter(value: str) -> int:
+    """Translate the public quarter label into its compact sortable index."""
+
     match = _QUARTER_PATTERN.fullmatch(value)
     if match is None:
         raise TimeError("quarter must use YYYY-Q1 through YYYY-Q4")
@@ -84,17 +94,23 @@ def parse_quarter(value: str) -> int:
 
 
 def format_quarter(quarter_index: int) -> str:
+    """Translate a stored quarter index back into the public label."""
+
     year, offset = divmod(quarter_index, 4)
     return f"{1970 + year:04d}-Q{offset + 1}"
 
 
 def quarter_index_at(timestamp_ms: int) -> int:
+    """Identify the UTC seasonal window that owns an instant."""
+
     instant = _from_millis(timestamp_ms)
     quarter_number = (instant.month - 1) // 3
     return (instant.year - 1970) * 4 + quarter_number
 
 
 def split_by_utc_quarter(start_ms: int, end_ms: int) -> list[QuarterSpan]:
+    """Partition an interval so each result belongs to one aggregate row."""
+
     _validate_interval(start_ms, end_ms)
     spans: list[QuarterSpan] = []
     current = start_ms
@@ -115,6 +131,8 @@ def split_by_utc_quarter(start_ms: int, end_ms: int) -> list[QuarterSpan]:
 
 
 def bucket_label(bucket: int) -> str:
+    """Render the stable reporting label for one weekly bucket."""
+
     if not 0 <= bucket < BUCKETS_PER_WEEK:
         raise TimeError("bucket index out of range")
     day, within_day = divmod(bucket, 288)
@@ -129,20 +147,28 @@ def bucket_label(bucket: int) -> str:
 
 
 def bucket_at_utc(timestamp_ms: int) -> int:
+    """Project an instant onto the UTC weekly schedule."""
+
     return _bucket_from_datetime(_from_millis(timestamp_ms))
 
 
 def bucket_at_local(timestamp_ms: int, timezone: ZoneInfo) -> int:
+    """Project an instant onto civil wall time in the configured zone."""
+
     return _bucket_from_datetime(_from_millis(timestamp_ms).astimezone(timezone))
 
 
 def bucket_at_mean_solar(timestamp_ms: int, latitude: float, longitude: float) -> int:
+    """Project an instant onto longitude-adjusted mean solar time."""
+
     _validate_coordinates(latitude, longitude)
     adjusted = _from_millis(timestamp_ms) + timedelta(minutes=longitude * 4)
     return _bucket_from_datetime(adjusted)
 
 
 def bucket_at_apparent_solar(timestamp_ms: int, latitude: float, longitude: float) -> int:
+    """Project an instant onto sun-corrected apparent solar time."""
+
     _validate_coordinates(latitude, longitude)
     instant = _from_millis(timestamp_ms)
     adjusted = instant + timedelta(minutes=longitude * 4 + _equation_of_time_minutes(instant))
@@ -150,6 +176,8 @@ def bucket_at_apparent_solar(timestamp_ms: int, latitude: float, longitude: floa
 
 
 def bucket_at_unequal_hours(timestamp_ms: int, latitude: float, longitude: float) -> int:
+    """Project an instant onto seasonally normalized daylight and night hours."""
+
     _validate_coordinates(latitude, longitude)
     instant = _from_millis(timestamp_ms)
     adjusted = instant + timedelta(minutes=longitude * 4 + _equation_of_time_minutes(instant))
@@ -177,6 +205,8 @@ def bucket_at_unequal_hours(timestamp_ms: int, latitude: float, longitude: float
 
 
 def split_interval_utc(start_ms: int, end_ms: int) -> list[BucketSpan]:
+    """Allocate real elapsed milliseconds across UTC weekly buckets."""
+
     return _split_by_bucket_change(start_ms, end_ms, bucket_at_utc)
 
 
@@ -185,6 +215,8 @@ def split_interval_local(
     end_ms: int,
     timezone: ZoneInfo,
 ) -> list[BucketSpan]:
+    """Allocate real elapsed milliseconds across civil-time weekly buckets."""
+
     return _split_by_bucket_change(
         start_ms,
         end_ms,
@@ -198,6 +230,8 @@ def split_interval_mean_solar(
     latitude: float,
     longitude: float,
 ) -> list[BucketSpan]:
+    """Allocate real elapsed milliseconds across mean-solar weekly buckets."""
+
     _validate_coordinates(latitude, longitude)
     return _split_with_offset(start_ms, end_ms, lambda _timestamp: longitude * 4)
 
@@ -208,6 +242,8 @@ def split_interval_apparent_solar(
     latitude: float,
     longitude: float,
 ) -> list[BucketSpan]:
+    """Allocate real elapsed milliseconds across apparent-solar weekly buckets."""
+
     _validate_coordinates(latitude, longitude)
     return _split_with_offset(
         start_ms,
@@ -222,6 +258,8 @@ def split_interval_unequal_hours(
     latitude: float,
     longitude: float,
 ) -> list[BucketSpan]:
+    """Allocate real elapsed milliseconds across unequal-hour weekly buckets."""
+
     _validate_coordinates(latitude, longitude)
     return _split_by_bucket_change(
         start_ms,
@@ -242,6 +280,8 @@ def _split_by_bucket_change(
     *,
     search_minutes: int = 10,
 ) -> list[BucketSpan]:
+    """Split any clock whose bucket identity can be evaluated at an instant."""
+
     _validate_interval(start_ms, end_ms)
     spans: list[BucketSpan] = []
     current = start_ms
@@ -262,6 +302,8 @@ def _next_bucket_change(
     bucket_at: Callable[[int], int],
     search_minutes: int,
 ) -> int:
+    """Find the earliest later instant owned by a different clock bucket."""
+
     low = timestamp_ms
     high = low + _MILLIS_PER_MINUTE
     for _ in range(search_minutes):
@@ -283,6 +325,8 @@ def _split_with_offset(
     end_ms: int,
     offset_minutes: Callable[[int], float],
 ) -> list[BucketSpan]:
+    """Split a clock represented as an offset from UTC wall time."""
+
     _validate_interval(start_ms, end_ms)
     spans: list[BucketSpan] = []
     current = start_ms
@@ -308,19 +352,27 @@ def _split_with_offset(
 
 
 def _bucket_from_datetime(value: datetime) -> int:
+    """Map a wall-clock reading into the shared Monday-based weekly grid."""
+
     return value.weekday() * 288 + value.hour * 12 + value.minute // 5
 
 
 def _from_millis(timestamp_ms: int) -> datetime:
+    """Recover a UTC instant from the service's integer time representation."""
+
     return datetime.fromtimestamp(timestamp_ms / 1000, tz=UTC)
 
 
 def _validate_interval(start_ms: int, end_ms: int) -> None:
+    """Require a non-empty half-open interval."""
+
     if end_ms <= start_ms:
         raise TimeError("interval end must be after start")
 
 
 def _validate_coordinates(latitude: float, longitude: float) -> None:
+    """Require finite geographic coordinates meaningful to solar projection."""
+
     if not math.isfinite(latitude) or not math.isfinite(longitude):
         raise TimeError("coordinates must be finite")
     if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
@@ -328,6 +380,8 @@ def _validate_coordinates(latitude: float, longitude: float) -> None:
 
 
 def _equation_of_time_minutes(day: datetime) -> float:
+    """Approximate apparent solar time's seasonal offset from mean solar time."""
+
     gamma = _fractional_year(day)
     return 229.18 * (
         0.000075
@@ -339,6 +393,8 @@ def _equation_of_time_minutes(day: datetime) -> float:
 
 
 def _solar_declination(day: datetime) -> float:
+    """Approximate the sun's seasonal angle relative to Earth's equator."""
+
     gamma = _fractional_year(day)
     return (
         0.006918
@@ -352,11 +408,15 @@ def _solar_declination(day: datetime) -> float:
 
 
 def _fractional_year(day: datetime) -> float:
+    """Represent a date as the annual phase used by the solar approximations."""
+
     year_day = day.timetuple().tm_yday
     return 2 * math.pi / 365 * (year_day - 1 + (day.hour - 12) / 24)
 
 
 def _sunrise_sunset_solar_minutes(day: datetime, latitude: float) -> tuple[float, float]:
+    """Estimate solar-day boundaries or report that unequal hours are undefined."""
+
     declination = _solar_declination(day)
     latitude_radians = math.radians(latitude)
     solar_zenith = math.radians(90.833)

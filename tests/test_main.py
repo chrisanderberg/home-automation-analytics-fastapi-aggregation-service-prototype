@@ -9,6 +9,8 @@ from aggregation_service.main import create_app
 
 
 def make_settings(tmp_path: Path) -> Settings:
+    """Build a complete process configuration rooted in temporary storage."""
+
     return Settings(
         db_path=tmp_path / "nested" / "service.sqlite",
         timezone="UTC",

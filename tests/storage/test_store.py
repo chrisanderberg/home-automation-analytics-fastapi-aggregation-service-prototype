@@ -18,6 +18,8 @@ from aggregation_service.storage.errors import (
 
 @pytest.fixture
 def store(tmp_path: Path) -> Store:
+    """Provide one initialized canonical database per storage test."""
+
     result = Store(tmp_path / "service.sqlite", retry_delay_seconds=0.001)
     result.initialize()
     return result
@@ -84,6 +86,8 @@ def test_successful_mutation_registers_model_and_updates_blob(store: Store) -> N
     store.create_control("light", 2, None)
 
     def updater(quarter: int, blob: AggregateBlob) -> None:
+        """Populate a recognizable counter in the requested seasonal window."""
+
         assert quarter == 220
         blob.add_holding(1, 0, 7, 500)
 
@@ -99,6 +103,8 @@ def test_failed_mutation_rolls_back_model_and_all_quarters(store: Store) -> None
     store.create_control("light", 2, None)
 
     def updater(quarter: int, blob: AggregateBlob) -> None:
+        """Simulate a request that fails after touching more than one quarter."""
+
         blob.add_holding(0, 0, 0, 1)
         if quarter == 221:
             raise RuntimeError("forced failure")
@@ -137,9 +143,13 @@ def test_concurrent_mutations_do_not_lose_updates(store: Store) -> None:
     failures: list[BaseException] = []
 
     def increment(_quarter: int, blob: AggregateBlob) -> None:
+        """Represent one concurrent writer's contribution."""
+
         blob.add_holding(0, 0, 0, 1)
 
     def worker() -> None:
+        """Capture thread failures without hiding them from the parent test."""
+
         try:
             store.mutate_aggregates(
                 "light",

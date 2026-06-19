@@ -22,6 +22,8 @@ BlobUpdater = Callable[[int, AggregateBlob], None]
 
 @dataclass(frozen=True)
 class Control:
+    """Validated control metadata needed to interpret aggregate blobs."""
+
     control_id: str
     num_states: int
     state_labels: tuple[str, ...] | None
@@ -37,11 +39,15 @@ class Store:
         busy_retries: int = 3,
         retry_delay_seconds: float = 0.01,
     ) -> None:
+        """Configure one canonical database and its bounded lock retry policy."""
+
         self.path = path
         self.busy_retries = busy_retries
         self.retry_delay_seconds = retry_delay_seconds
 
     def initialize(self) -> None:
+        """Prepare the database location and canonical schema for service use."""
+
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connection() as connection:
             initialize_schema(connection)
@@ -52,6 +58,8 @@ class Store:
         num_states: int,
         state_labels: Sequence[str] | None,
     ) -> Control:
+        """Persist a new control without permitting implicit metadata updates."""
+
         labels = _validate_control(control_id, num_states, state_labels)
         encoded_labels = json.dumps(labels) if labels is not None else None
         try:
@@ -68,6 +76,8 @@ class Store:
         return Control(control_id, num_states, labels)
 
     def get_control(self, control_id: str) -> Control:
+        """Return validated metadata for a known control."""
+
         with self._connection() as connection:
             row = connection.execute(
                 """
@@ -82,6 +92,8 @@ class Store:
         return _decode_control(row)
 
     def model_exists(self, control_id: str, model_id: str) -> bool:
+        """Report whether successful ingest has registered a model partition."""
+
         with self._connection() as connection:
             row = connection.execute(
                 """
@@ -100,6 +112,8 @@ class Store:
         start_quarter: int | None = None,
         end_quarter: int | None = None,
     ) -> list[tuple[int, AggregateBlob]]:
+        """Read and validate the selected quarter blobs in chronological order."""
+
         control = self.get_control(control_id)
         if not self.model_exists(control_id, model_id):
             raise UnknownModelError(f"unknown model: {control_id}/{model_id}")
@@ -139,6 +153,8 @@ class Store:
         quarter_indices: Sequence[int],
         updater: BlobUpdater,
     ) -> None:
+        """Apply one request's blob changes and model registration atomically."""
+
         if not model_id or model_id != model_id.strip():
             raise ValueError("model_id must be a non-empty string")
         quarters = sorted(set(quarter_indices))
@@ -191,6 +207,8 @@ class Store:
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
+        """Own an immediate-write transaction that commits or rolls back as a unit."""
+
         connection = self._open_connection()
         try:
             connection.execute("BEGIN IMMEDIATE")
@@ -204,6 +222,8 @@ class Store:
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
+        """Provide a short-lived read connection with canonical SQLite settings."""
+
         connection = self._open_connection()
         try:
             yield connection
@@ -211,6 +231,8 @@ class Store:
             connection.close()
 
     def _open_connection(self) -> sqlite3.Connection:
+        """Open SQLite with foreign keys and a bounded native lock wait."""
+
         connection = sqlite3.connect(self.path, timeout=1)
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
@@ -220,6 +242,8 @@ class Store:
         connection: sqlite3.Connection,
         control_id: str,
     ) -> Control:
+        """Read control metadata inside the caller's write transaction."""
+
         row = connection.execute(
             """
             SELECT control_id, num_states, state_labels
@@ -233,6 +257,8 @@ class Store:
         return _decode_control(row)
 
     def _retry_locked(self, operation: Callable[[], None]) -> None:
+        """Retry only transient SQLite contention, never domain or integrity errors."""
+
         for attempt in range(self.busy_retries + 1):
             try:
                 operation()
@@ -248,6 +274,8 @@ def _validate_control(
     num_states: int,
     state_labels: Sequence[str] | None,
 ) -> tuple[str, ...] | None:
+    """Validate metadata whose shape determines every aggregate blob."""
+
     AggregateBlob(num_states)
     if not control_id or control_id != control_id.strip():
         raise ValueError("control_id must be a non-empty string")
@@ -262,6 +290,8 @@ def _validate_control(
 
 
 def _decode_control(row: tuple[object, ...]) -> Control:
+    """Convert persisted metadata into a trustworthy domain value."""
+
     control_id = str(row[0])
     num_states = int(str(row[1]))
     raw_labels = row[2]
@@ -286,6 +316,8 @@ def _decode_control(row: tuple[object, ...]) -> Control:
 
 
 def _decode_blob(control: Control, packed: bytes) -> AggregateBlob:
+    """Reject persisted bytes that cannot represent the control's state layout."""
+
     try:
         return AggregateBlob(control.num_states, packed)
     except BlobError as exc:
@@ -295,5 +327,7 @@ def _decode_blob(control: Control, packed: bytes) -> AggregateBlob:
 
 
 def _is_locked(exc: sqlite3.OperationalError) -> bool:
+    """Recognize the transient SQLite failures eligible for bounded retry."""
+
     message = str(exc).lower()
     return "locked" in message or "busy" in message

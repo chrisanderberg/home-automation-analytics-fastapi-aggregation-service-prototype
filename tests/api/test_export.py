@@ -14,6 +14,8 @@ from aggregation_service.main import create_app
 
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
+    """Provide the production app with isolated canonical storage."""
+
     app = create_app(
         Settings(
             db_path=tmp_path / "service.sqlite",
@@ -27,6 +29,8 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
 
 
 def seed_control_and_model(client: TestClient) -> None:
+    """Create the smallest dataset that exercises holding and transition export."""
+
     assert (
         client.post(
             "/controls",
@@ -59,6 +63,8 @@ def seed_control_and_model(client: TestClient) -> None:
 
 
 def rows(response_text: str) -> list[list[str]]:
+    """Parse an HTTP CSV body into review-friendly cells."""
+
     return list(csv.reader(io.StringIO(response_text)))
 
 

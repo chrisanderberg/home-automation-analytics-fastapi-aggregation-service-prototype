@@ -23,13 +23,19 @@ from aggregation_service.storage import Store
 
 @dataclass(frozen=True)
 class ClockLocation:
+    """Shared geographic context needed to project events onto all five clocks."""
+
     timezone: ZoneInfo
     latitude: float
     longitude: float
 
 
 class HoldingService:
+    """Turn one validated dwell interval into quarter-scoped holding counters."""
+
     def __init__(self, store: Store, location: ClockLocation) -> None:
+        """Bind holding aggregation to one canonical store and clock context."""
+
         self.store = store
         self.location = location
 
@@ -41,6 +47,8 @@ class HoldingService:
         start_time: str,
         end_time: str,
     ) -> None:
+        """Record real elapsed time for every defined clock in one transaction."""
+
         start_ms = epoch_millis(parse_timestamp(start_time))
         end_ms = epoch_millis(parse_timestamp(end_time))
         if end_ms <= start_ms:
@@ -69,6 +77,8 @@ class HoldingService:
         )
 
     def _clock_spans(self, start_ms: int, end_ms: int) -> dict[int, list[BucketSpan]]:
+        """Describe how one quarter-local interval is distributed by each clock."""
+
         result: dict[int, list[BucketSpan]] = {
             Clock.UTC: split_interval_utc(start_ms, end_ms),
             Clock.LOCAL: split_interval_local(start_ms, end_ms, self.location.timezone),

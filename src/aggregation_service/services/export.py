@@ -10,12 +10,18 @@ from aggregation_service.storage import Store
 
 @dataclass(frozen=True)
 class CsvExport:
+    """Complete downloadable CSV content and its suggested filename."""
+
     content: str
     filename: str
 
 
 class ExportService:
+    """Build the read-only reporting dataset from canonical aggregate blobs."""
+
     def __init__(self, store: Store) -> None:
+        """Use the supplied canonical store as the only export data source."""
+
         self.store = store
 
     def export(
@@ -25,6 +31,8 @@ class ExportService:
         start_quarter: int | None = None,
         end_quarter: int | None = None,
     ) -> CsvExport:
+        """Merge the selected seasonal windows into the stable dense CSV shape."""
+
         if start_quarter is not None and end_quarter is not None and start_quarter > end_quarter:
             raise ValueError("start-quarter must not be after end-quarter")
 
@@ -63,6 +71,8 @@ class ExportService:
 
     @staticmethod
     def _header(num_states: int) -> list[str]:
+        """Describe every holding and directed-transition series for a control."""
+
         columns = ["clock", "tow_bucket"]
         columns.extend(f"state_{state}_holding_ms" for state in range(num_states))
         columns.extend(

@@ -20,7 +20,11 @@ from aggregation_service.storage import Store
 
 
 class TransitionService:
+    """Place one user correction into its quarter and five clock buckets."""
+
     def __init__(self, store: Store, location: ClockLocation) -> None:
+        """Bind transition aggregation to one canonical store and clock context."""
+
         self.store = store
         self.location = location
 
@@ -32,6 +36,8 @@ class TransitionService:
         to_state: int,
         timestamp: str,
     ) -> None:
+        """Record one directed user transition for every clock where it is defined."""
+
         timestamp_ms = epoch_millis(parse_timestamp(timestamp))
         control = self.store.get_control(control_id)
         if not 0 <= from_state < control.num_states:

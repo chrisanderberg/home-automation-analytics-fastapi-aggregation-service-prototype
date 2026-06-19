@@ -13,6 +13,8 @@ from aggregation_service.main import create_app
 
 @pytest.fixture
 def client_and_app(tmp_path: Path) -> Iterator[tuple[TestClient, FastAPI]]:
+    """Provide both the public client and app state for persistence assertions."""
+
     app = create_app(
         Settings(
             db_path=tmp_path / "service.sqlite",
@@ -27,10 +29,14 @@ def client_and_app(tmp_path: Path) -> Iterator[tuple[TestClient, FastAPI]]:
 
 @pytest.fixture
 def client(client_and_app: tuple[TestClient, FastAPI]) -> TestClient:
+    """Provide the public HTTP surface to tests that need no app internals."""
+
     return client_and_app[0]
 
 
 def create_control(client: TestClient) -> None:
+    """Register the shared three-state control used by ingest contract tests."""
+
     response = client.post(
         "/controls",
         json={

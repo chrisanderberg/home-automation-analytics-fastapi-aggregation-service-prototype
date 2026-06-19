@@ -18,6 +18,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        """Prepare canonical storage before the application accepts requests."""
+
         store = Store(resolved_settings.db_path)
         store.initialize()
         app.state.settings = resolved_settings

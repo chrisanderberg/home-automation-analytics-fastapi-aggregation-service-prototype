@@ -13,6 +13,8 @@ from aggregation_service.storage.errors import UnknownControlError
 
 @pytest.fixture
 def service(tmp_path: Path) -> tuple[HoldingService, Store]:
+    """Provide holding aggregation with a known control and isolated storage."""
+
     store = Store(tmp_path / "service.sqlite")
     store.initialize()
     store.create_control("light", 2, None)
