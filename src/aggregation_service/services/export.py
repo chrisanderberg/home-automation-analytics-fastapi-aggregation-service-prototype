@@ -49,9 +49,13 @@ class ExportService:
         writer = csv.writer(output, lineterminator="\n")
         writer.writerow(self._header(control.num_states))
 
+        # Dense output is deliberate: every export has the same clock/bucket
+        # rows, including zeros, so reporting clients need no sparse-data join.
         for clock in Clock:
             for bucket in range(2016):
                 row: list[str | int] = [CLOCK_SLUGS[clock], bucket_label(bucket)]
+                # Python integers keep cross-quarter sums exact even when the
+                # total exceeds the unsigned 64-bit format of one stored blob.
                 row.extend(
                     sum(blob.holding(state, clock, bucket) for blob in blobs)
                     for state in range(control.num_states)

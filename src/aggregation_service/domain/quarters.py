@@ -24,7 +24,11 @@ class QuarterSpan:
 
 
 def parse_quarter(value: str) -> int:
-    """Translate the public quarter label into its compact sortable index."""
+    """Translate the public quarter label into its compact sortable index.
+
+    Numbering quarters from 1970-Q1 produces a monotonic integer that SQLite can
+    range-query directly without storing or comparing year/quarter tuples.
+    """
 
     match = _QUARTER_PATTERN.fullmatch(value)
     if match is None:
@@ -49,7 +53,11 @@ def quarter_index_at(timestamp_ms: int) -> int:
 
 
 def split_by_utc_quarter(start_ms: int, end_ms: int) -> list[QuarterSpan]:
-    """Partition an interval so each result belongs to one aggregate row."""
+    """Partition an interval so each result belongs to one aggregate row.
+
+    The interval is half-open, so an instant exactly on a quarter boundary is
+    owned by the new quarter and time is never counted in both seasonal rows.
+    """
 
     validate_interval(start_ms, end_ms)
     spans: list[QuarterSpan] = []

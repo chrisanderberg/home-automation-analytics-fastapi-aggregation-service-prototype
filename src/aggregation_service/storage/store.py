@@ -153,10 +153,18 @@ class Store:
         quarter_indices: Sequence[int],
         updater: BlobUpdater,
     ) -> None:
-        """Apply one request's blob changes and model registration atomically."""
+        """Apply one request's blob changes and model registration atomically.
+
+        This is an SQLite read-modify-write operation over packed blobs. The
+        immediate transaction acquires write intent before reading, preventing
+        two concurrent requests from reading the same old counter values and
+        losing one update.
+        """
 
         if not model_id or model_id != model_id.strip():
             raise ValueError("model_id must be a non-empty string")
+        # De-duplication prevents an updater from being applied twice to the
+        # same row; sorting gives every request a deterministic mutation order.
         quarters = sorted(set(quarter_indices))
         if not quarters:
             raise ValueError("at least one quarter is required")
@@ -164,6 +172,8 @@ class Store:
         def operation() -> None:
             with self.transaction() as connection:
                 control = self._get_control_in_transaction(connection, control_id)
+                # Model registration is part of the same transaction as the
+                # first aggregate update, so failed ingest leaves no model row.
                 connection.execute(
                     """
                     INSERT INTO models (control_id, model_id)
@@ -173,6 +183,8 @@ class Store:
                     (control_id, model_id),
                 )
                 for quarter_index in quarters:
+                    # Create-on-demand keeps new seasonal windows sparse at the
+                    # row level while each row retains the canonical dense blob.
                     zero_blob = AggregateBlob(control.num_states).to_bytes()
                     connection.execute(
                         """
@@ -193,6 +205,8 @@ class Store:
                     if row is None:
                         raise StorageIntegrityError("aggregate disappeared during mutation")
                     blob = _decode_blob(control, bytes(row[0]))
+                    # Domain services mutate a validated in-memory blob; the
+                    # complete bytes replace the row before this transaction commits.
                     updater(quarter_index, blob)
                     connection.execute(
                         """
@@ -207,7 +221,11 @@ class Store:
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
-        """Own an immediate-write transaction that commits or rolls back as a unit."""
+        """Own an immediate-write transaction that commits or rolls back as a unit.
+
+        ``BEGIN IMMEDIATE`` serializes writers at transaction start rather than
+        allowing a later lock upgrade to fail midway through a blob mutation.
+        """
 
         connection = self._open_connection()
         try:
@@ -257,7 +275,11 @@ class Store:
         return _decode_control(row)
 
     def _retry_locked(self, operation: Callable[[], None]) -> None:
-        """Retry only transient SQLite contention, never domain or integrity errors."""
+        """Retry transient SQLite contention with a short linear backoff.
+
+        Validation and integrity failures escape immediately; replaying those
+        would hide deterministic problems rather than resolve contention.
+        """
 
         for attempt in range(self.busy_retries + 1):
             try:
@@ -290,7 +312,12 @@ def _validate_control(
 
 
 def _decode_control(row: tuple[object, ...]) -> Control:
-    """Convert persisted metadata into a trustworthy domain value."""
+    """Convert persisted metadata into a trustworthy domain value.
+
+    SQLite stores labels as JSON text and cannot enforce their full shape.
+    Revalidating on every read treats persisted data as an integrity boundary,
+    including databases edited outside this service.
+    """
 
     control_id = str(row[0])
     num_states = int(str(row[1]))

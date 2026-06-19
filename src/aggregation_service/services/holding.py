@@ -59,6 +59,8 @@ class HoldingService:
         if not 0 <= state < control.num_states:
             raise ValueError("state index out of range")
 
+        # Quarter ownership is established before clock bucketing because one
+        # request may update several seasonal rows but must commit them together.
         quarter_spans = split_by_utc_quarter(start_ms, end_ms)
         spans_by_quarter = {
             span.quarter_index: self._clock_spans(span.start_ms, span.end_ms)
@@ -96,6 +98,8 @@ class HoldingService:
                 self.location.longitude,
             ),
         }
+        # Polar day/night makes only unequal hours undefined. The other four
+        # coordinate systems remain valid and still receive the observation.
         with suppress(UndefinedClockError):
             result[Clock.UNEQUAL_HOURS] = split_interval_unequal_hours(
                 start_ms,

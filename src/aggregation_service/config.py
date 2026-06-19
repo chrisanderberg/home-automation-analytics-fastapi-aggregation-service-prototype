@@ -24,7 +24,11 @@ class Settings(BaseSettings):
     @field_validator("timezone")
     @classmethod
     def validate_timezone(cls, value: str) -> str:
-        """Require a non-empty IANA time-zone identifier."""
+        """Require an IANA zone that can actually be loaded on this system.
+
+        Resolving ``ZoneInfo`` during settings construction turns missing
+        time-zone data into a startup error instead of a failure during ingest.
+        """
 
         if not value or value != value.strip():
             raise ValueError("timezone must be a non-empty IANA identifier")

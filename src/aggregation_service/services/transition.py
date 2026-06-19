@@ -65,6 +65,8 @@ class TransitionService:
                 self.location.longitude,
             ),
         }
+        # As with holding intervals, polar conditions skip only unequal hours;
+        # they do not discard an otherwise valid user correction.
         with suppress(UndefinedClockError):
             buckets[Clock.UNEQUAL_HOURS] = bucket_at_unequal_hours(
                 timestamp_ms,

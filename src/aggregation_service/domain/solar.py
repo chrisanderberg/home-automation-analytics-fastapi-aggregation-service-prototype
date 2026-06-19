@@ -25,7 +25,11 @@ class UndefinedClockError(TimeError):
 
 
 def bucket_at_mean_solar(timestamp_ms: int, latitude: float, longitude: float) -> int:
-    """Project an instant onto longitude-adjusted mean solar time."""
+    """Project an instant onto longitude-adjusted mean solar time.
+
+    Mean solar time uses the standard four minutes per degree of longitude,
+    reflecting Earth's nominal 360-degree rotation over 24 hours.
+    """
 
     validate_coordinates(latitude, longitude)
     adjusted = from_epoch_millis(timestamp_ms) + timedelta(minutes=longitude * 4)
@@ -33,7 +37,11 @@ def bucket_at_mean_solar(timestamp_ms: int, latitude: float, longitude: float) -
 
 
 def bucket_at_apparent_solar(timestamp_ms: int, latitude: float, longitude: float) -> int:
-    """Project an instant onto sun-corrected apparent solar time."""
+    """Project an instant onto sun-corrected apparent solar time.
+
+    The equation-of-time correction accounts for the seasonal difference
+    between uniform mean solar time and the apparent motion of the sun.
+    """
 
     validate_coordinates(latitude, longitude)
     instant = from_epoch_millis(timestamp_ms)
@@ -42,7 +50,12 @@ def bucket_at_apparent_solar(timestamp_ms: int, latitude: float, longitude: floa
 
 
 def bucket_at_unequal_hours(timestamp_ms: int, latitude: float, longitude: float) -> int:
-    """Project an instant onto seasonally normalized daylight and night hours."""
+    """Project an instant onto seasonally normalized daylight and night hours.
+
+    Daylight and darkness are each stretched onto twelve equal pseudo-hours.
+    This retains the historical unequal-hours concept while keeping every date
+    on the same 24-hour, 288-bucket reporting grid.
+    """
 
     validate_coordinates(latitude, longitude)
     instant = from_epoch_millis(timestamp_ms)
@@ -55,6 +68,8 @@ def bucket_at_unequal_hours(timestamp_ms: int, latitude: float, longitude: float
     if day_length <= 0 or night_length <= 0:
         raise UndefinedClockError("unequal hours are undefined")
 
+    # Noon-to-midnight in pseudo-time represents daylight; the other half
+    # represents night. Sunrise therefore maps to 06:00 and sunset to 18:00.
     if sunrise <= solar_minutes < sunset:
         pseudo_minutes = 360 + ((solar_minutes - sunrise) / day_length) * 720
     else:
@@ -87,7 +102,12 @@ def split_interval_apparent_solar(
     latitude: float,
     longitude: float,
 ) -> list[BucketSpan]:
-    """Allocate real elapsed milliseconds across apparent-solar weekly buckets."""
+    """Allocate elapsed time across the slowly varying apparent-solar clock.
+
+    The equation-of-time offset is evaluated for each span. Over a five-minute
+    bucket it changes negligibly, while recalculating at each boundary prevents
+    that approximation from accumulating across a long interval.
+    """
 
     validate_coordinates(latitude, longitude)
     return split_with_offset(
@@ -103,7 +123,11 @@ def split_interval_unequal_hours(
     latitude: float,
     longitude: float,
 ) -> list[BucketSpan]:
-    """Allocate real elapsed milliseconds across unequal-hour weekly buckets."""
+    """Allocate elapsed time across unequal-hour buckets.
+
+    Unequal-hour boundaries are not a fixed duration in real time, so this path
+    uses bucket-change detection and bisection rather than adding five minutes.
+    """
 
     validate_coordinates(latitude, longitude)
     return split_by_bucket_change(
@@ -123,7 +147,11 @@ def split_with_offset(
     end_ms: int,
     offset_minutes: Callable[[int], float],
 ) -> list[BucketSpan]:
-    """Split a clock represented as an offset from UTC wall time."""
+    """Split a clock represented as a locally stable offset from UTC.
+
+    Boundaries are found in the adjusted clock frame and translated back to
+    UTC, which keeps stored durations based on real elapsed milliseconds.
+    """
 
     validate_interval(start_ms, end_ms)
     spans: list[BucketSpan] = []
@@ -159,7 +187,12 @@ def validate_coordinates(latitude: float, longitude: float) -> None:
 
 
 def equation_of_time_minutes(day: datetime) -> float:
-    """Approximate apparent solar time's seasonal offset from mean solar time."""
+    """Approximate apparent-minus-mean solar time with a Fourier series.
+
+    This is the NOAA-style fractional-year approximation preserved from the
+    previous implementation; it is deterministic and sufficiently precise for
+    five-minute schedule buckets.
+    """
 
     gamma = fractional_year(day)
     return 229.18 * (
@@ -172,7 +205,7 @@ def equation_of_time_minutes(day: datetime) -> float:
 
 
 def solar_declination(day: datetime) -> float:
-    """Approximate the sun's seasonal angle relative to Earth's equator."""
+    """Approximate solar declination with the companion Fourier series."""
 
     gamma = fractional_year(day)
     return (
@@ -194,7 +227,11 @@ def fractional_year(day: datetime) -> float:
 
 
 def sunrise_sunset_solar_minutes(day: datetime, latitude: float) -> tuple[float, float]:
-    """Estimate solar-day boundaries or report that unequal hours are undefined."""
+    """Estimate sunrise and sunset using the standard solar-zenith method.
+
+    A cosine outside ``[-1, 1]`` represents polar day or polar night, where no
+    sunrise/sunset pair exists and the unequal-hours clock is undefined.
+    """
 
     declination = solar_declination(day)
     latitude_radians = math.radians(latitude)

@@ -83,7 +83,12 @@ def split_interval_local(
     end_ms: int,
     timezone: ZoneInfo,
 ) -> list[BucketSpan]:
-    """Allocate real elapsed milliseconds across civil-time weekly buckets."""
+    """Allocate elapsed time while preserving DST gaps and repeated wall hours.
+
+    Bucket identity is evaluated from each UTC instant, so a fall-back fold may
+    legitimately revisit an earlier local bucket instead of forcing bucket
+    numbers to increase monotonically.
+    """
 
     return split_by_bucket_change(
         start_ms,
@@ -121,12 +126,19 @@ def next_bucket_change(
     bucket_at: Callable[[int], int],
     search_minutes: int,
 ) -> int:
-    """Find the earliest later instant owned by a different clock bucket."""
+    """Find the earliest millisecond owned by a different clock bucket.
+
+    A minute-by-minute scan brackets the change, then the bisection method
+    locates the first changed millisecond efficiently. Exact earliest-boundary
+    semantics matter for DST folds and the non-uniform unequal-hours clock.
+    """
 
     low = timestamp_ms
     high = low + MILLIS_PER_MINUTE
     for _ in range(search_minutes):
         if bucket_at(high) != bucket:
+            # Bisection is safe once the coarse scan has bracketed one boundary:
+            # `low` still belongs to the current bucket and `high` does not.
             while high - low > 1:
                 middle = low + (high - low) // 2
                 if bucket_at(middle) == bucket:

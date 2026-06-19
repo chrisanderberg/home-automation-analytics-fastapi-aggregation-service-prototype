@@ -13,7 +13,12 @@ class TimeError(ValueError):
 
 
 def parse_timestamp(value: str) -> datetime:
-    """Parse the public timestamp grammar and return its UTC instant."""
+    """Parse the public timestamp grammar and return its UTC instant.
+
+    Validation is deliberately two-stage: the regular expression enforces the
+    narrower API contract, then ``datetime`` verifies that the calendar value
+    and offset are real. Python's parser alone accepts formats this API rejects.
+    """
 
     if not _TIMESTAMP_PATTERN.fullmatch(value):
         raise TimeError("timestamp must use ISO 8601 with milliseconds and an explicit offset")
