@@ -3,6 +3,28 @@
 This repo is one half of the current split architecture for home automation
 schedule analytics.
 
+## Development bootstrap
+
+The service targets Python 3.12 and uses `uv`.
+
+```bash
+make sync
+make test
+make lint
+make format-check
+make typecheck
+```
+
+Run the empty application skeleton with required location settings:
+
+```bash
+HAA_TIMEZONE=America/Los_Angeles \
+HAA_LATITUDE=37.7749 \
+HAA_LONGITUDE=-122.4194 \
+HAA_DB_PATH=data/data.sqlite \
+make run
+```
+
 It exists to do deterministic aggregation only:
 - ingest events
 - bucket them across all clocks

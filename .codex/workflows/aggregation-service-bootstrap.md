@@ -705,7 +705,7 @@ Ledger table:
 | Feature | Status | Dependencies | Worker/thread | Files owned | Test results | Review findings/resolutions | Commit SHA | Blockers | Next action |
 |---|---|---|---|---|---|---|---|---|---|
 | ASB-000 | completed | — | main orchestrator | workflow/decision docs | documentation checks passed | owner decisions approved; CodeRabbit could not diff the repository root commit because it has no parent | `a04ca66` | — | complete |
-| ASB-001 | ready | ASB-000 | main orchestrator | project/app skeleton | — | — | — | — | begin implementation |
+| ASB-001 | in_progress | ASB-000 | main orchestrator | project/app skeleton | — | — | — | — | implement and test |
 | ASB-002 | pending | ASB-001 | unassigned | storage/schema | — | — | — | — | wait |
 | ASB-003 | pending | ASB-001 | unassigned | domain/blob | — | — | — | — | wait |
 | ASB-004 | pending | ASB-001 | unassigned | domain/time/clocks | — | — | — | — | wait |
