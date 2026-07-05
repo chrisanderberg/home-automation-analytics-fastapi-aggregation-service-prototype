@@ -3,7 +3,6 @@
 import csv
 import io
 from collections.abc import Iterator
-from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -12,12 +11,12 @@ from aggregation_service.config import Settings
 from aggregation_service.main import create_app
 
 
-def app_client(tmp_path: Path) -> Iterator[tuple[TestClient, FastAPI]]:
+def app_client(database_url: str) -> Iterator[tuple[TestClient, FastAPI]]:
     """Run the production app with complete settings and isolated storage."""
 
     app = create_app(
         Settings(
-            db_path=tmp_path / "service.sqlite",
+            database_url=database_url,
             timezone="UTC",
             latitude=37.7749,
             longitude=-122.4194,

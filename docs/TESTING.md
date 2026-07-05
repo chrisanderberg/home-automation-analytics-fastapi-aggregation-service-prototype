@@ -9,7 +9,11 @@ make format-check
 make typecheck
 ```
 
-Tests use temporary SQLite databases and FastAPI's in-process test client.
+Storage-backed tests use a dedicated PostgreSQL database and FastAPI's
+in-process test client. Start it with `make test-db`; `make test` also starts
+it automatically. The fixture refuses to truncate a database unless its name
+is exactly `aggregation_test`.
+
 There is no alternate server, reset endpoint, or testing-only API.
 
 Coverage is organized by responsibility:

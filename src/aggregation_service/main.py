@@ -24,11 +24,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         """Prepare canonical storage before the application accepts requests."""
 
-        store = Store(resolved_settings.db_path)
+        store = Store(resolved_settings.database_url)
         store.initialize()
         app.state.settings = resolved_settings
         app.state.store = store
-        yield
+        try:
+            yield
+        finally:
+            store.close()
 
     # The application has three cross-cutting concerns: initialize canonical
     # storage, translate errors into the public contract, and expose the routes.

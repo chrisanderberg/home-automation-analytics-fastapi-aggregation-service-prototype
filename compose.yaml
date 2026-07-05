@@ -1,0 +1,70 @@
+services:
+  db:
+    image: postgres:17.5-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: aggregation
+      POSTGRES_USER: aggregation
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aggregation -d aggregation"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  migrate:
+    build:
+      context: .
+    environment:
+      HAA_DATABASE_URL: postgresql://aggregation:${POSTGRES_PASSWORD}@db:5432/aggregation
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+    restart: unless-stopped
+    environment:
+      HAA_DATABASE_URL: postgresql://aggregation:${POSTGRES_PASSWORD}@db:5432/aggregation
+      HAA_TIMEZONE: ${HAA_TIMEZONE}
+      HAA_LATITUDE: ${HAA_LATITUDE}
+      HAA_LONGITUDE: ${HAA_LONGITUDE}
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  test-db:
+    image: postgres:17.5-bookworm
+    profiles: ["test"]
+    environment:
+      POSTGRES_DB: aggregation_test
+      POSTGRES_USER: aggregation
+      POSTGRES_PASSWORD: aggregation
+    ports:
+      - "127.0.0.1:54329:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aggregation -d aggregation_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  postgres_data:

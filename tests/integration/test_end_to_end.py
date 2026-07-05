@@ -1,7 +1,5 @@
 """End-to-end production contract scenario."""
 
-from pathlib import Path
-
 from tests.support import (
     app_client,
     create_control,
@@ -11,8 +9,8 @@ from tests.support import (
 )
 
 
-def test_control_ingest_and_cross_quarter_export(tmp_path: Path) -> None:
-    for client, _app in app_client(tmp_path):
+def test_control_ingest_and_cross_quarter_export(database_url: str) -> None:
+    for client, _app in app_client(database_url):
         create_control(client, state_labels=["off", "on"])
         ingest_holding(
             client,

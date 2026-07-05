@@ -1,40 +1,38 @@
 """Application factory smoke tests."""
 
-from pathlib import Path
-
 from fastapi.testclient import TestClient
 
 from aggregation_service.config import Settings
 from aggregation_service.main import create_app
 
 
-def make_settings(tmp_path: Path) -> Settings:
-    """Build a complete process configuration rooted in temporary storage."""
+def make_settings(database_url: str) -> Settings:
+    """Build complete process configuration for PostgreSQL."""
 
     return Settings(
-        db_path=tmp_path / "nested" / "service.sqlite",
+        database_url=database_url,
         timezone="UTC",
         latitude=0,
         longitude=0,
     )
 
 
-def test_application_starts_and_prepares_database(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path)
+def test_application_starts_with_migrated_database(database_url: str) -> None:
+    settings = make_settings(database_url)
     app = create_app(settings)
 
     with TestClient(app):
         assert app.state.settings is settings
+        assert app.state.store.database_url == database_url
 
-    assert settings.db_path.is_file()
 
+def test_application_has_only_approved_business_routes(database_url: str) -> None:
+    app = create_app(make_settings(database_url))
+    business_paths = set(app.openapi()["paths"])
 
-def test_application_has_no_business_routes_yet(tmp_path: Path) -> None:
-    app = create_app(make_settings(tmp_path))
-    business_paths: set[str] = set()
-    for route in app.routes:
-        path = getattr(route, "path", "")
-        if path and not path.startswith(("/docs", "/redoc", "/openapi.json")):
-            business_paths.add(path)
-
-    assert business_paths == set()
+    assert business_paths == {
+        "/controls",
+        "/holding-intervals/{control_id}/{model_id}",
+        "/transitions/{control_id}/{model_id}",
+        "/data/{control_id}/{model_id}/data.csv",
+    }

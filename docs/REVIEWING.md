@@ -1,7 +1,7 @@
 # Reviewer Guide
 
 This guide gives a human reviewer the shortest path from the HTTP contract to
-the packed bytes stored in SQLite.
+the packed bytes stored in PostgreSQL.
 
 ## Recommended reading order
 

@@ -1,7 +1,6 @@
 """Strict control and ingest API contract tests."""
 
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -11,10 +10,10 @@ from tests.support import app_client, create_control
 
 
 @pytest.fixture
-def client_and_app(tmp_path: Path) -> Iterator[tuple[TestClient, FastAPI]]:
+def client_and_app(database_url: str) -> Iterator[tuple[TestClient, FastAPI]]:
     """Provide both the public client and app state for persistence assertions."""
 
-    yield from app_client(tmp_path)
+    yield from app_client(database_url)
 
 
 @pytest.fixture

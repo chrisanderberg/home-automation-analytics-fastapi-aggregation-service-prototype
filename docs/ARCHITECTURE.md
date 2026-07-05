@@ -8,10 +8,13 @@ boundary is four HTTP endpoints; its downstream boundary is merged CSV.
 1. FastAPI validates strict JSON and maps contract errors.
 2. Holding and transition services validate domain state.
 3. Quarter, civil-bucket, and solar modules project the event.
-4. The storage layer opens one `BEGIN IMMEDIATE` transaction.
-5. The model registration and every affected aggregate blob are committed
+4. The storage layer borrows one pooled PostgreSQL connection and starts a
+   transaction.
+5. Aggregate rows are acquired in sorted quarter order and locked with
+   `SELECT ... FOR UPDATE`.
+6. The model registration and every affected aggregate blob are committed
    together.
-6. CSV reads selected quarter blobs, validates their shape, merges counters
+7. CSV reads selected quarter blobs, validates their shape, merges counters
    using Python integers, and emits a dense dataset.
 
 ## Canonical invariants
@@ -27,3 +30,7 @@ boundary is four HTTP endpoints; its downstream boundary is merged CSV.
 
 Raw events are not persisted. Snapshots, reporting analytics, UI, KDE, and CTMC
 inference are outside this repository.
+
+The deployment stack has separate API and PostgreSQL containers. Alembic owns
+schema upgrades; application startup verifies that the migrated tables exist
+and opens a bounded Psycopg connection pool.

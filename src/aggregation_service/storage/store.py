@@ -1,12 +1,15 @@
-"""Transactional repositories for controls, models, and aggregate blobs."""
+"""Transactional PostgreSQL repositories for canonical aggregate blobs."""
 
 import json
-import sqlite3
 import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from pathlib import Path
+from typing import Any
+
+from psycopg import Connection
+from psycopg.errors import DeadlockDetected, SerializationFailure, UniqueViolation
+from psycopg_pool import ConnectionPool
 
 from aggregation_service.domain.blob import AggregateBlob, BlobError
 from aggregation_service.storage.errors import (
@@ -15,9 +18,9 @@ from aggregation_service.storage.errors import (
     UnknownControlError,
     UnknownModelError,
 )
-from aggregation_service.storage.schema import initialize_schema
 
 BlobUpdater = Callable[[int, AggregateBlob], None]
+TransientDatabaseError = (DeadlockDetected, SerializationFailure)
 
 
 @dataclass(frozen=True)
@@ -30,27 +33,55 @@ class Control:
 
 
 class Store:
-    """Own SQLite connection policy and canonical aggregate transactions."""
+    """Own the PostgreSQL pool and canonical aggregate transactions."""
 
     def __init__(
         self,
-        path: Path,
+        database_url: str,
         *,
-        busy_retries: int = 3,
+        pool_min_size: int = 1,
+        pool_max_size: int = 10,
+        pool_timeout_seconds: float = 5,
+        transaction_retries: int = 3,
         retry_delay_seconds: float = 0.01,
     ) -> None:
-        """Configure one canonical database and its bounded lock retry policy."""
+        """Configure one bounded pool and its transient transaction retry policy."""
 
-        self.path = path
-        self.busy_retries = busy_retries
+        self.database_url = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+        self.transaction_retries = transaction_retries
         self.retry_delay_seconds = retry_delay_seconds
+        self._pool = ConnectionPool(
+            conninfo=self.database_url,
+            min_size=pool_min_size,
+            max_size=pool_max_size,
+            timeout=pool_timeout_seconds,
+            open=False,
+        )
 
     def initialize(self) -> None:
-        """Prepare the database location and canonical schema for service use."""
+        """Open the pool and verify that migrations prepared the database."""
 
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connection() as connection:
-            initialize_schema(connection)
+        self._pool.open(wait=True)
+        try:
+            with self._connection() as connection:
+                row = connection.execute(
+                    """
+                    SELECT
+                      to_regclass('public.controls'),
+                      to_regclass('public.models'),
+                      to_regclass('public.aggregates')
+                    """
+                ).fetchone()
+            if row is None or any(table is None for table in row):
+                raise RuntimeError("database schema is not migrated; run alembic upgrade head")
+        except Exception:
+            self.close()
+            raise
+
+    def close(self) -> None:
+        """Release every pooled connection."""
+
+        self._pool.close()
 
     def create_control(
         self,
@@ -61,19 +92,17 @@ class Store:
         """Persist a new control without permitting implicit metadata updates."""
 
         labels = _validate_control(control_id, num_states, state_labels)
-        # Labels are optional display metadata. JSON keeps their ordered list in
-        # the settled three-table schema without affecting blob interpretation.
         encoded_labels = json.dumps(labels) if labels is not None else None
         try:
             with self.transaction() as connection:
                 connection.execute(
                     """
                     INSERT INTO controls (control_id, num_states, state_labels)
-                    VALUES (?, ?, ?)
+                    VALUES (%s, %s, %s)
                     """,
                     (control_id, num_states, encoded_labels),
                 )
-        except sqlite3.IntegrityError as exc:
+        except UniqueViolation as exc:
             raise DuplicateControlError(f"control already exists: {control_id}") from exc
         return Control(control_id, num_states, labels)
 
@@ -85,7 +114,7 @@ class Store:
                 """
                 SELECT control_id, num_states, state_labels
                 FROM controls
-                WHERE control_id = ?
+                WHERE control_id = %s
                 """,
                 (control_id,),
             ).fetchone()
@@ -101,7 +130,7 @@ class Store:
                 """
                 SELECT 1
                 FROM models
-                WHERE control_id = ? AND model_id = ?
+                WHERE control_id = %s AND model_id = %s
                 """,
                 (control_id, model_id),
             ).fetchone()
@@ -114,21 +143,19 @@ class Store:
         start_quarter: int | None = None,
         end_quarter: int | None = None,
     ) -> list[tuple[int, AggregateBlob]]:
-        """Read and validate the selected quarter blobs in chronological order."""
+        """Read and validate selected quarter blobs in chronological order."""
 
         control = self.get_control(control_id)
         if not self.model_exists(control_id, model_id):
             raise UnknownModelError(f"unknown model: {control_id}/{model_id}")
 
-        # Build one bounded query so SQLite filters seasonal rows before packed
-        # bytes are loaded and validated in Python.
-        clauses = ["control_id = ?", "model_id = ?"]
+        clauses = ["control_id = %s", "model_id = %s"]
         parameters: list[object] = [control_id, model_id]
         if start_quarter is not None:
-            clauses.append("quarter_index >= ?")
+            clauses.append("quarter_index >= %s")
             parameters.append(start_quarter)
         if end_quarter is not None:
-            clauses.append("quarter_index <= ?")
+            clauses.append("quarter_index <= %s")
             parameters.append(end_quarter)
 
         query = f"""
@@ -140,17 +167,10 @@ class Store:
         with self._connection() as connection:
             rows = connection.execute(query, parameters).fetchall()
 
-        # Decoding at the storage boundary ensures corrupt bytes never reach
-        # services as apparently valid aggregate objects.
-        aggregates: list[tuple[int, AggregateBlob]] = []
-        for quarter_index, packed in rows:
-            aggregates.append(
-                (
-                    int(quarter_index),
-                    _decode_blob(control, bytes(packed)),
-                )
-            )
-        return aggregates
+        return [
+            (int(quarter_index), _decode_blob(control, bytes(packed)))
+            for quarter_index, packed in rows
+        ]
 
     def mutate_aggregates(
         self,
@@ -159,18 +179,10 @@ class Store:
         quarter_indices: Sequence[int],
         updater: BlobUpdater,
     ) -> None:
-        """Apply one request's blob changes and model registration atomically.
-
-        This is an SQLite read-modify-write operation over packed blobs. The
-        immediate transaction acquires write intent before reading, preventing
-        two concurrent requests from reading the same old counter values and
-        losing one update.
-        """
+        """Apply one request's blob changes and model registration atomically."""
 
         if not model_id or model_id != model_id.strip():
             raise ValueError("model_id must be a non-empty string")
-        # De-duplication prevents an updater from being applied twice to the
-        # same row; sorting gives every request a deterministic mutation order.
         quarters = sorted(set(quarter_indices))
         if not quarters:
             raise ValueError("at least one quarter is required")
@@ -178,24 +190,20 @@ class Store:
         def operation() -> None:
             with self.transaction() as connection:
                 control = self._get_control_in_transaction(connection, control_id)
-                # Model registration is part of the same transaction as the
-                # first aggregate update, so failed ingest leaves no model row.
                 connection.execute(
                     """
                     INSERT INTO models (control_id, model_id)
-                    VALUES (?, ?)
+                    VALUES (%s, %s)
                     ON CONFLICT (control_id, model_id) DO NOTHING
                     """,
                     (control_id, model_id),
                 )
                 for quarter_index in quarters:
-                    # Create-on-demand keeps new seasonal windows sparse at the
-                    # row level while each row retains the canonical dense blob.
                     zero_blob = AggregateBlob(control.num_states).to_bytes()
                     connection.execute(
                         """
                         INSERT INTO aggregates (control_id, model_id, quarter_index, blob)
-                        VALUES (?, ?, ?, ?)
+                        VALUES (%s, %s, %s, %s)
                         ON CONFLICT (control_id, model_id, quarter_index) DO NOTHING
                         """,
                         (control_id, model_id, quarter_index, zero_blob),
@@ -204,75 +212,50 @@ class Store:
                         """
                         SELECT blob
                         FROM aggregates
-                        WHERE control_id = ? AND model_id = ? AND quarter_index = ?
+                        WHERE control_id = %s AND model_id = %s AND quarter_index = %s
+                        FOR UPDATE
                         """,
                         (control_id, model_id, quarter_index),
                     ).fetchone()
                     if row is None:
                         raise StorageIntegrityError("aggregate disappeared during mutation")
                     blob = _decode_blob(control, bytes(row[0]))
-                    # Domain services mutate a validated in-memory blob; the
-                    # complete bytes replace the row before this transaction commits.
                     updater(quarter_index, blob)
                     connection.execute(
                         """
                         UPDATE aggregates
-                        SET blob = ?
-                        WHERE control_id = ? AND model_id = ? AND quarter_index = ?
+                        SET blob = %s
+                        WHERE control_id = %s AND model_id = %s AND quarter_index = %s
                         """,
                         (blob.to_bytes(), control_id, model_id, quarter_index),
                     )
 
-        self._retry_locked(operation)
+        self._retry_transaction(operation)
 
     @contextmanager
-    def transaction(self) -> Iterator[sqlite3.Connection]:
-        """Own an immediate-write transaction that commits or rolls back as a unit.
+    def transaction(self) -> Iterator[Connection[Any]]:
+        """Provide one pooled transaction that commits or rolls back as a unit."""
 
-        ``BEGIN IMMEDIATE`` serializes writers at transaction start rather than
-        allowing a later lock upgrade to fail midway through a blob mutation.
-        """
-
-        connection = self._open_connection()
-        try:
-            connection.execute("BEGIN IMMEDIATE")
+        with self._pool.connection() as connection, connection.transaction():
             yield connection
-            connection.commit()
-        except Exception:
-            connection.rollback()
-            raise
-        finally:
-            connection.close()
 
     @contextmanager
-    def _connection(self) -> Iterator[sqlite3.Connection]:
-        """Provide a short-lived read connection with canonical SQLite settings."""
+    def _connection(self) -> Iterator[Connection[Any]]:
+        """Provide one short-lived pooled connection for reads."""
 
-        connection = self._open_connection()
-        try:
+        with self._pool.connection() as connection:
             yield connection
-        finally:
-            connection.close()
-
-    def _open_connection(self) -> sqlite3.Connection:
-        """Open SQLite with foreign keys and a bounded native lock wait."""
-
-        connection = sqlite3.connect(self.path, timeout=1)
-        connection.execute("PRAGMA foreign_keys = ON")
-        return connection
 
     def _get_control_in_transaction(
         self,
-        connection: sqlite3.Connection,
+        connection: Connection[Any],
         control_id: str,
     ) -> Control:
-        """Read control metadata inside the caller's write transaction."""
-
         row = connection.execute(
             """
             SELECT control_id, num_states, state_labels
             FROM controls
-            WHERE control_id = ?
+            WHERE control_id = %s
             """,
             (control_id,),
         ).fetchone()
@@ -280,19 +263,15 @@ class Store:
             raise UnknownControlError(f"unknown control: {control_id}")
         return _decode_control(row)
 
-    def _retry_locked(self, operation: Callable[[], None]) -> None:
-        """Retry transient SQLite contention with a short linear backoff.
+    def _retry_transaction(self, operation: Callable[[], None]) -> None:
+        """Retry only complete transactions aborted by transient PostgreSQL errors."""
 
-        Validation and integrity failures escape immediately; replaying those
-        would hide deterministic problems rather than resolve contention.
-        """
-
-        for attempt in range(self.busy_retries + 1):
+        for attempt in range(self.transaction_retries + 1):
             try:
                 operation()
                 return
-            except sqlite3.OperationalError as exc:
-                if not _is_locked(exc) or attempt == self.busy_retries:
+            except TransientDatabaseError:
+                if attempt == self.transaction_retries:
                     raise
                 time.sleep(self.retry_delay_seconds * (attempt + 1))
 
@@ -317,20 +296,13 @@ def _validate_control(
     return labels
 
 
-def _decode_control(row: tuple[object, ...]) -> Control:
-    """Convert persisted metadata into a trustworthy domain value.
-
-    SQLite stores labels as JSON text and cannot enforce their full shape.
-    Revalidating on every read treats persisted data as an integrity boundary,
-    including databases edited outside this service.
-    """
+def _decode_control(row: Sequence[object]) -> Control:
+    """Convert persisted metadata into a trustworthy domain value."""
 
     control_id = str(row[0])
     num_states = int(str(row[1]))
     raw_labels = row[2]
     labels: tuple[str, ...] | None = None
-    # Both nullable and JSON-backed label forms ultimately pass through the
-    # same metadata validator so callers receive one trustworthy `Control`.
     if raw_labels is not None:
         try:
             decoded = json.loads(str(raw_labels))
@@ -359,10 +331,3 @@ def _decode_blob(control: Control, packed: bytes) -> AggregateBlob:
         raise StorageIntegrityError(
             f"aggregate blob has invalid length for control {control.control_id}"
         ) from exc
-
-
-def _is_locked(exc: sqlite3.OperationalError) -> bool:
-    """Recognize the transient SQLite failures eligible for bounded retry."""
-
-    message = str(exc).lower()
-    return "locked" in message or "busy" in message

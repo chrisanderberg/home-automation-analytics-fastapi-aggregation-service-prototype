@@ -1,4 +1,4 @@
-"""Canonical SQLite storage layer."""
+"""Canonical PostgreSQL storage layer."""
 
 from aggregation_service.storage.store import Control, Store
 

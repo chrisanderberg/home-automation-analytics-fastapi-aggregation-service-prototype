@@ -1,6 +1,5 @@
 """Environment-backed application configuration."""
 
-from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, field_validator
@@ -16,10 +15,19 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    db_path: Path = Path("data/data.sqlite")
+    database_url: str
     timezone: str
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
+
+    @field_validator("database_url")
+    @classmethod
+    def validate_database_url(cls, value: str) -> str:
+        """Require a PostgreSQL URL suitable for Psycopg and Alembic."""
+
+        if not value.startswith(("postgresql://", "postgresql+psycopg://")):
+            raise ValueError("database_url must use PostgreSQL")
+        return value
 
     @field_validator("timezone")
     @classmethod

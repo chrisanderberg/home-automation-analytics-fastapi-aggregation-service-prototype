@@ -9,5 +9,6 @@ __pycache__/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+*.dump
 data/
 dist/

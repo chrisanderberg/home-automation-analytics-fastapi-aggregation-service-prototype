@@ -22,20 +22,33 @@ More detail:
 - [Reviewer guide](docs/REVIEWING.md)
 - [Testing guide](docs/TESTING.md)
 
-Run the empty application skeleton with required location settings:
+The easiest way to run the complete service is Docker Compose:
 
 ```bash
+cp .env.example .env
+# Replace the example password in .env.
+docker compose up --build
+```
+
+The API is then available at `http://127.0.0.1:8000`. Compose runs the API,
+PostgreSQL, and a one-shot Alembic migration service.
+
+For local Python development, start the test database and configure a
+PostgreSQL URL:
+
+```bash
+make test-db
+HAA_DATABASE_URL=postgresql://aggregation:aggregation@127.0.0.1:54329/aggregation_test \
 HAA_TIMEZONE=America/Los_Angeles \
 HAA_LATITUDE=37.7749 \
 HAA_LONGITUDE=-122.4194 \
-HAA_DB_PATH=data/data.sqlite \
-make run
+make migrate
 ```
 
 It exists to do deterministic aggregation only:
 - ingest events
 - bucket them across all clocks
-- store canonical quarter-partitioned aggregate data in SQLite
+- store canonical quarter-partitioned aggregate data in PostgreSQL
 - export merged CSV data for reporting
 
 It does not exist to do reporting, plotting, HTML generation, or browser UI.
@@ -71,7 +84,7 @@ in Python analytics tooling.
 
 ## What is canonical
 
-- This service is the sole writer of the canonical SQLite database.
+- This service is the sole writer of the canonical PostgreSQL database.
 - The reporting CLI is read-only.
 - The HTTP + CSV interface is the contract between the two repos.
 

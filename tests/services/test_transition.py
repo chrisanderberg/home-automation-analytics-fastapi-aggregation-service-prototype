@@ -1,6 +1,6 @@
 """Transition aggregation service tests."""
 
-from pathlib import Path
+from collections.abc import Iterator
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -12,14 +12,15 @@ from aggregation_service.storage import Store
 
 
 @pytest.fixture
-def service(tmp_path: Path) -> tuple[TransitionService, Store]:
+def service(database_url: str) -> Iterator[tuple[TransitionService, Store]]:
     """Provide transition aggregation with a known control and isolated storage."""
 
-    store = Store(tmp_path / "service.sqlite")
+    store = Store(database_url)
     store.initialize()
     store.create_control("light", 3, None)
     location = ClockLocation(ZoneInfo("UTC"), 37.7749, -122.4194)
-    return TransitionService(store, location), store
+    yield TransitionService(store, location), store
+    store.close()
 
 
 def test_transition_increments_each_defined_clock_once(

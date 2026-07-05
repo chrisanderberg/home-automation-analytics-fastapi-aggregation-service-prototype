@@ -3,7 +3,7 @@
 ## Goal
 
 Build a FastAPI service that ingests home-automation control behavior,
-maintains canonical aggregated data in SQLite, and exposes a small HTTP API for
+maintains canonical aggregated data in PostgreSQL, and exposes a small HTTP API for
 writing events and exporting merged CSV data.
 
 This service is not a dashboard, plotting tool, or report generator.
@@ -12,12 +12,12 @@ This service is not a dashboard, plotting tool, or report generator.
 
 - Python
 - FastAPI
-- SQLite
+- PostgreSQL
 
 ## Core responsibility boundary
 
 The service is responsible for:
-- owning the canonical SQLite database
+- owning the canonical PostgreSQL database
 - creating control metadata through the public API
 - registering model IDs implicitly during successful ingest
 - validating and ingesting holding intervals
@@ -43,7 +43,7 @@ The service is not responsible for:
 ## Database schema
 
 The service stores canonical control metadata, model registrations, and
-quarter-partitioned aggregate blobs in SQLite.
+quarter-partitioned aggregate blobs in PostgreSQL.
 
 ```sql
 CREATE TABLE IF NOT EXISTS controls (

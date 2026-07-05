@@ -1,9 +1,9 @@
-"""Canonical SQLite storage tests."""
+"""Canonical PostgreSQL storage tests."""
 
-import sqlite3
 import threading
-from pathlib import Path
+from collections.abc import Iterator
 
+import psycopg
 import pytest
 
 from aggregation_service.domain.blob import AggregateBlob, hold_index
@@ -17,31 +17,40 @@ from aggregation_service.storage.errors import (
 
 
 @pytest.fixture
-def store(tmp_path: Path) -> Store:
+def store(database_url: str) -> Iterator[Store]:
     """Provide one initialized canonical database per storage test."""
 
-    result = Store(tmp_path / "service.sqlite", retry_delay_seconds=0.001)
+    result = Store(database_url, retry_delay_seconds=0.001)
     result.initialize()
-    return result
+    yield result
+    result.close()
 
 
 def test_schema_initialization_is_idempotent_and_exact(store: Store) -> None:
     store.initialize()
-    with sqlite3.connect(store.path) as connection:
+    with psycopg.connect(store.database_url) as connection:
         tables = {
             row[0]
             for row in connection.execute(
                 """
-                SELECT name
-                FROM sqlite_master
-                WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+                SELECT table_name
+                FROM information_schema.tables
+                WHERE table_schema = 'public'
+                  AND table_name IN ('controls', 'models', 'aggregates')
                 """
             )
         }
-        foreign_keys = connection.execute("PRAGMA foreign_key_check").fetchall()
+        foreign_keys = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM pg_constraint
+            WHERE contype = 'f'
+              AND conrelid IN ('models'::regclass, 'aggregates'::regclass)
+            """
+        ).fetchone()
 
     assert tables == {"controls", "models", "aggregates"}
-    assert foreign_keys == []
+    assert foreign_keys == (3,)
 
 
 def test_control_round_trip_and_duplicate_rejection(store: Store) -> None:
@@ -113,7 +122,7 @@ def test_failed_mutation_rolls_back_model_and_all_quarters(store: Store) -> None
         store.mutate_aggregates("light", "weekday", [220, 221], updater)
 
     assert not store.model_exists("light", "weekday")
-    with sqlite3.connect(store.path) as connection:
+    with psycopg.connect(store.database_url) as connection:
         aggregate_count = connection.execute("SELECT COUNT(*) FROM aggregates").fetchone()
     assert aggregate_count == (0,)
 
@@ -130,9 +139,8 @@ def test_range_query_is_inclusive(store: Store) -> None:
 def test_corrupt_blob_is_rejected_on_read(store: Store) -> None:
     store.create_control("light", 2, None)
     store.mutate_aggregates("light", "weekday", [220], lambda _q, _b: None)
-    with sqlite3.connect(store.path) as connection:
-        connection.execute("UPDATE aggregates SET blob = X'00'")
-        connection.commit()
+    with psycopg.connect(store.database_url) as connection:
+        connection.execute("UPDATE aggregates SET blob = %s", (b"\x00",))
 
     with pytest.raises(StorageIntegrityError):
         store.list_aggregates("light", "weekday")
@@ -174,12 +182,24 @@ def test_concurrent_mutations_do_not_lose_updates(store: Store) -> None:
 def test_cascade_removes_models_and_aggregates(store: Store) -> None:
     store.create_control("light", 2, None)
     store.mutate_aggregates("light", "weekday", [220], lambda _q, _b: None)
-    with sqlite3.connect(store.path) as connection:
-        connection.execute("PRAGMA foreign_keys = ON")
+    with psycopg.connect(store.database_url) as connection:
         connection.execute("DELETE FROM controls WHERE control_id = 'light'")
-        connection.commit()
         models = connection.execute("SELECT COUNT(*) FROM models").fetchone()
         aggregates = connection.execute("SELECT COUNT(*) FROM aggregates").fetchone()
 
     assert models == (0,)
+    assert aggregates == (0,)
+
+
+def test_deleting_model_cascades_aggregate_rows(store: Store) -> None:
+    store.create_control("light", 2, None)
+    store.mutate_aggregates("light", "weekday", [220], lambda _q, _b: None)
+
+    with psycopg.connect(store.database_url) as connection:
+        connection.execute(
+            "DELETE FROM models WHERE control_id = %s AND model_id = %s",
+            ("light", "weekday"),
+        )
+        aggregates = connection.execute("SELECT COUNT(*) FROM aggregates").fetchone()
+
     assert aggregates == (0,)

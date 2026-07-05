@@ -1,6 +1,6 @@
 """Holding aggregation service tests."""
 
-from pathlib import Path
+from collections.abc import Iterator
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -12,14 +12,15 @@ from aggregation_service.storage.errors import UnknownControlError
 
 
 @pytest.fixture
-def service(tmp_path: Path) -> tuple[HoldingService, Store]:
+def service(database_url: str) -> Iterator[tuple[HoldingService, Store]]:
     """Provide holding aggregation with a known control and isolated storage."""
 
-    store = Store(tmp_path / "service.sqlite")
+    store = Store(database_url)
     store.initialize()
     store.create_control("light", 2, None)
     location = ClockLocation(ZoneInfo("UTC"), 37.7749, -122.4194)
-    return HoldingService(store, location), store
+    yield HoldingService(store, location), store
+    store.close()
 
 
 def test_holding_updates_every_clock_and_exact_elapsed_time(

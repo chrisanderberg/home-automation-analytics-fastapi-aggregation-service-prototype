@@ -1,7 +1,6 @@
 """Merged dense CSV API tests."""
 
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -16,10 +15,10 @@ from tests.support import (
 
 
 @pytest.fixture
-def client(tmp_path: Path) -> Iterator[TestClient]:
+def client(database_url: str) -> Iterator[TestClient]:
     """Provide the production app with isolated canonical storage."""
 
-    for result, _app in app_client(tmp_path):
+    for result, _app in app_client(database_url):
         yield result
 
 
